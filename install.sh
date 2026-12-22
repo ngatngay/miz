@@ -38,7 +38,7 @@ mkdir -p /var/log/apache2-stats
 
 apt-get update --yes
 apt-get install --yes --no-upgrade \
-    sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs \
+    sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs whiptail \
     lsb-release ca-certificates curl \
     db-util \
     curl git tmux fish neovim zoxide ripgrep jq strace direnv zip unzip socat netcat-openbsd \

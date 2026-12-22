@@ -155,32 +155,10 @@ class miz_ftp
                 ];
             }
 
-            if (!is_dir('/etc/vsftpd') && !mkdir('/etc/vsftpd', 0755, true) && !is_dir('/etc/vsftpd')) {
-                throw new RuntimeException('Không tạo được /etc/vsftpd');
-            }
+            $conf_dir = escapeshellarg(self::USER_CONF_DIR);
 
-            if (!is_dir(self::USER_CONF_DIR) && !mkdir(self::USER_CONF_DIR, 0755, true) && !is_dir(self::USER_CONF_DIR)) {
-                throw new RuntimeException('Không tạo được ' . self::USER_CONF_DIR);
-            }
-
-            $files = scandir(self::USER_CONF_DIR);
-
-            if ($files === false) {
-                throw new RuntimeException('Không đọc được ' . self::USER_CONF_DIR);
-            }
-
-            foreach ($files as $file) {
-                if ($file === '.' || $file === '..') {
-                    continue;
-                }
-
-                $file_path = self::USER_CONF_DIR . '/' . $file;
-
-                if (is_file($file_path) || is_link($file_path)) {
-                    if (!unlink($file_path)) {
-                        throw new RuntimeException('Không xoá được ' . $file_path);
-                    }
-                }
+            if (!self::run("(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)", $output)) {
+                throw new RuntimeException('Không tạo lại được ' . self::USER_CONF_DIR . "\n" . $output);
             }
 
             $virt = '';
@@ -188,20 +166,12 @@ class miz_ftp
             foreach ($prepared as $user => $data) {
                 $dir = $data['dir'];
 
-                if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
-                    throw new RuntimeException('Không tạo được thư mục ' . $dir);
-                }
+                if (!is_dir($dir)) {
+                    $cmd = 'sudo -u ' . escapeshellarg(self::MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
 
-                $output = '';
-                $cmd = 'chown -R '
-                    . escapeshellarg(self::MAP_USER . ':' . self::MAP_USER)
-                    . ' ' . escapeshellarg($dir);
-
-                if (!self::run($cmd, $output)) {
-                    throw new RuntimeException(
-                        'Không chown được ' . $dir
-                        . ($output !== '' ? "\n" . $output : '')
-                    );
+                    if (!self::run($cmd, $output)) {
+                        throw new RuntimeException('Không tạo được thư mục ' . $dir . "\n" . $output);
+                    }
                 }
 
                 $conf = "local_root=" . $dir . "\n"
@@ -233,8 +203,8 @@ class miz_ftp
                 throw new RuntimeException('Không ghi được file tạm DB.');
             }
 
-            if (is_file(self::DB_FILE) && !unlink(self::DB_FILE)) {
-                throw new RuntimeException('Không xoá được DB cũ.');
+            if (!self::run('rm -f -- ' . escapeshellarg(self::DB_FILE), $output)) {
+                throw new RuntimeException("Không xoá được DB cũ.\n" . $output);
             }
 
             $output = '';

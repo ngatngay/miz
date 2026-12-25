@@ -1,5 +1,7 @@
 <?php
 
+set_time_limit(300);
+
 require '/miz/miz.php';
 
 define('SITE_HEADER', __DIR__ . '/header.php');

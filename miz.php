@@ -2,33 +2,15 @@
 
 defined('ACCESS') or exit('Not access');
 
-@ini_set('display_errors', true);
-@ini_set('memory_limit', '256M');
-@ini_set('max_execution_time', 3600);
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+ini_set('log_errors', '0');
+ini_set('memory_limit', '-1');
 
-error_reporting(-1);
-
-
-// Kiểm tra user root
-
-if (php_sapi_name() === 'cli') {
-    @ini_set('display_errors', 'Off');
-    @ini_set('log_errors', 'On');
-
-    $is_root = false;
-
-    if (function_exists('posix_geteuid')) {
-        $is_root = posix_geteuid() === 0;
-    } else {
-        $user = getenv('USER') ?: getenv('USERNAME');
-        $is_root = ($user === 'root');
-    }
-
-    if (!$is_root) {
-        exit("Chỉ user root mới được phép chạy.\n");
-    }
+if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+    echo "Chỉ user root mới được phép chạy.\n";
+    exit(1);
 }
-
 
 // LOAD LIBRARY
 

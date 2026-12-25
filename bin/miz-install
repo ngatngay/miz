@@ -47,7 +47,7 @@ echo "config-ing..."
 # ========
 
 bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
-"/usr/bin/php${PHP_DEFAULT}" /miz/miz-db.php
+"/usr/bin/php${PHP_DEFAULT}" -r 'define("ACCESS", true); require "/miz/miz.php";'
 chmod 600 /miz-data/data.db
 echo
 echo '>>'

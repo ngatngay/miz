@@ -27,118 +27,42 @@ if (php_sapi_name() === 'cli') {
     }
 }
 
-if (!is_file('/miz-data/data.db')) {
-    error_log('Chưa khởi tạo /miz-data/data.db.');
-    exit(1);
-}
-
 $DB = new PDO('sqlite:/miz-data/data.db', options: [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 ]);
 
-function setting_get_keepalive(): int
-{
-    global $DB;
+$DB->exec("CREATE TABLE IF NOT EXISTS `domains` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `domains` TEXT NOT NULL DEFAULT '',
+    `status` TEXT NOT NULL DEFAULT 'on',
+    `mode` TEXT NOT NULL,
+    `data` TEXT NOT NULL,
+    `date_created` INTEGER NOT NULL,
+    `date_updated` INTEGER NOT NULL
+)");
 
-    $value = $DB->query(
-        "SELECT `value` FROM `settings` WHERE `key` = 'http_keepalive'"
-    )->fetchColumn();
+$DB->exec("CREATE TABLE IF NOT EXISTS `settings` (
+    `key` TEXT NOT NULL PRIMARY KEY,
+    `value` TEXT NOT NULL
+)");
 
-    return $value === false ? 60 : (int) $value;
-}
+$DB->exec("CREATE TABLE IF NOT EXISTS `crons` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `user` TEXT NOT NULL DEFAULT 'www',
+    `expression` TEXT NOT NULL,
+    `cmd` TEXT NOT NULL,
+    `desc` TEXT NOT NULL DEFAULT ''
+)");
 
-function dump(...$vars)
-{
-    var_dump(...$vars);
-}
+$DB->exec("CREATE TABLE IF NOT EXISTS `ftps` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `user` TEXT NOT NULL UNIQUE,
+    `password` TEXT NOT NULL,
+    `path` TEXT NOT NULL DEFAULT ''
+)");
 
-function dd(...$vars)
-{
-    dump(...$vars);
-    exit;
-}
+require __DIR__ . '/library/functions.php';
 
-function e($str)
-{
-    return htmlspecialchars((string) $str);
-}
-
-function str_replace_file($find, $replace, $file)
-{
-    // Check if file exists and is readable
-    if (!file_exists($file) || !is_readable($file)) {
-        return false;
-    }
-
-    // Read file contents
-    $content = file_get_contents($file);
-    if ($content === false) {
-        return false;
-    }
-
-    // Replace text
-    $content = str_replace($find, $replace, $content);
-
-    // Write back to file
-    if (!is_writable($file)) {
-        return false;
-    }
-
-    return file_put_contents($file, $content) !== false;
-}
-
-class miz
-{
-    public static function get_sys_cpu()
-    {
-        $cpu_info = shell_exec("nproc"); // Lấy số lượng CPU core
-        return (int)$cpu_info;
-    }
-
-    public static function mkdir(string $path, int $permission = 0700): void
-    {
-        if (!is_dir($path)) {
-            mkdir($path, $permission, true);
-        }
-    }
-
-    public static function get_tpl(string $name): string
-    {
-        $file = '/miz/template/' . $name;
-
-        if (is_file($file)) {
-            return file_get_contents($file);
-        }
-
-        return '';
-    }
-
-    public static function gen_tpl(string $name, array $data): string
-    {
-        $content = self::get_tpl($name);
-
-        foreach ($data as $key => $value) {
-            if (is_string($value) || is_numeric($value)) {
-                $content = str_replace('{{ $' . $key . ' }}', $value, $content);
-            }
-        }
-
-        return $content;
-    }
-
-    public static function tpl_replace_block(string $content, string $name, string $replace): string
-    {
-        $pattern = '/(#' . preg_quote($name, '/') . '_start)(.*?)(#' . preg_quote($name, '/') . '_end)/s';
-        return preg_replace($pattern, "$1\n" . $replace . "\n$3", $content);
-    }
-}
-
-
-///
-///
-///
-
-
-foreach (glob(__DIR__ . '/library/miz_*.php') as $f) {
-    include $f;
+foreach (glob(__DIR__ . '/library/*.class.php') as $file) {
+    require $file;
 }

@@ -34,7 +34,7 @@ sh -c 'echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] 
 
 apt-get update --yes
 apt-get install --yes --no-upgrade haproxy apache2 libapache2-mod-xsendfile ssl-cert wrk goaccess \
-    $(/miz/bin/miz-php-install 8.3) \
+    $(/miz/bin/miz-php-install "$PHP_DEFAULT") \
     mariadb-server \
     vsftpd
 
@@ -46,7 +46,9 @@ echo "config-ing..."
 
 # ========
 
-bash /miz/bin/miz-php-set-default-version 8.3
+bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
+"/usr/bin/php${PHP_DEFAULT}" /miz/panel/system/install-db.php
+chmod 600 /miz-data/data.db
 echo
 echo '>>'
 echo
@@ -86,22 +88,17 @@ chmod 750 /home/www
 echo "=== HOÀN TẤT ==="
 # user
 
-# Retire the previous SSL worker on existing installations.
-if [ -f /etc/systemd/system/miz-admin-queue.service ]; then
-    systemctl disable --now miz-admin-queue.service
-    rm -f /etc/systemd/system/miz-admin-queue.service
-fi
 install -d -m 700 -o root -g root /miz-data/acme
 
 # php admin
-sudo cat > /etc/systemd/system/miz-admin-php-fpm.service <<'EOF'
+sudo cat > /etc/systemd/system/miz-admin-php-fpm.service <<EOF
 [Unit]
 Description=PHP-FPM Admin
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/sbin/php-fpm8.3 --allow-to-run-as-root --fpm-config /miz/template/php-fpm-pool-admin.conf --nodaemonize
+ExecStart=/usr/sbin/php-fpm${PHP_DEFAULT} --allow-to-run-as-root --fpm-config /miz/template/php-fpm-pool-admin.conf --nodaemonize
 Restart=always
 RestartSec=2
 
@@ -181,7 +178,8 @@ a2disconf '*' 1>/dev/null || true
 a2enconf '0-*' 1>/dev/null
 
 rm -f /etc/apache2/sites-available/*
-cp -f /miz/template/apache-vhost-default.conf /etc/apache2/sites-available/0-nightmare.conf
+export PHP_DEFAULT
+envsubst '$PHP_DEFAULT' < /miz/template/apache-vhost-default.conf > /etc/apache2/sites-available/0-nightmare.conf
 
 a2dissite '*' >/dev/null
 a2ensite '*' >/dev/null
@@ -249,7 +247,7 @@ cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
 
-cat > /etc/systemd/system/miz-admin-config.service <<'EOF'
+cat > /etc/systemd/system/miz-admin-config.service <<EOF
 [Unit]
 Description=MIZ Admin Config
 Requires=haproxy.service apache2.service miz-admin-php-fpm.service
@@ -258,7 +256,7 @@ After=haproxy.service apache2.service miz-admin-php-fpm.service
 [Service]
 Type=exec
 Environment=MIZ_SERVICE=true
-ExecStart=/usr/bin/php /miz/panel/system/service-config.php
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/panel/system/service-config.php
 Restart=always
 RestartSec=3
 
@@ -266,7 +264,7 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-cat > /etc/systemd/system/miz-admin-certs.service <<'EOF'
+cat > /etc/systemd/system/miz-admin-certs.service <<EOF
 [Unit]
 Description=MIZ Admin Certificates
 Requires=miz-admin-config.service
@@ -276,7 +274,7 @@ After=miz-admin-config.service
 Type=exec
 Environment=MIZ_SERVICE=true
 UMask=0077
-ExecStart=/usr/bin/php /miz/panel/system/service-certs.php
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/panel/system/service-certs.php
 Restart=always
 RestartSec=3
 

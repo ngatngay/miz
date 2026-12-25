@@ -3,17 +3,21 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-$id = (string) ($_GET['id'] ?? $_POST['id'] ?? '');
-$items = miz_cron::get_all();
-$item = $id !== '' ? ($items[$id] ?? null) : null;
+$id = panel_item_id();
+$stmt = $DB->prepare('SELECT * FROM `crons` WHERE `id` = ?');
+$stmt->execute([$id]);
+$item = $stmt->fetch();
+$stmt->closeCursor();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!is_array($item)) {
-        $error = 'Cron không tồn tại.';
-    } else {
-        miz_cron::delete($id);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
+    $DB->prepare('DELETE FROM `crons` WHERE `id` = ?')->execute([$id]);
+    try {
+        miz_cron::deploy();
         header('Location: /crontab.php?done=delete');
         exit;
+    } catch (RuntimeException $e) {
+        $error = 'Đã xóa cron trong SQLite. ' . $e->getMessage();
+        $item = false;
     }
 }
 

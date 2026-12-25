@@ -4,18 +4,25 @@
 define('ACCESS', true);
 require __DIR__ . '/../miz.php';
 
-// ========
-//
-//
-$http_keepalive = (int) miz_setting::get('http_keepalive');
-
-$domains = miz_domain::get_all();
+$http_keepalive = setting_get_keepalive();
+$versions = miz_php::list_fpm();
 $domains_runtime = [];
+$rows = $DB->query(
+    "SELECT `domains`, `mode`, `data` FROM `domains` WHERE `status` = 'on'"
+)->fetchAll();
 
-// BUILD DOMAIN ACTIVE
-foreach ($domains as $domain_id => $domain) {
-    if ($domain['status'] != 'on') {
-        continue;
+foreach ($rows as $row) {
+    $domain = json_decode($row['data'], true, flags: JSON_THROW_ON_ERROR);
+    $domain['mode'] = $row['mode'];
+    $domain['domains_arr'] = explode("\n", trim($row['domains'], "\n"));
+    $domain['domain'] = $domain['domains_arr'][0];
+    $domain['domains'] = implode(' ', $domain['domains_arr']);
+    $domain_id = miz_domain::parse_id($row['domains']);
+
+    if ($domain['mode'] === 'php' && $domain['mode_php'] !== '0'
+        && !in_array($domain['mode_php'], $versions, true)
+    ) {
+        throw new RuntimeException("Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.");
     }
 
     $domain['dir'] = trim($domain['dir']);
@@ -31,20 +38,18 @@ foreach ($domains as $domain_id => $domain) {
     $domain['dir_run'] = trim($domain['dir_run'], '/');
     $domain['dir_run'] = $domain['dir'] . '/' . $domain['dir_run'];
 
-    $domain['domains_arr'] = miz_domain::parse_domains($domain['domains']);
-    $domain['domain'] = $domain['domains_arr'][0];
-
     $domain['apache_xsendfile_dir'] = $domain['dir'];
 
-    $domain['domain_tmp_path'] = '/miz-data/domains/' . trim($domain_id) . '/tmp';
-
-    passthru('rm -rf ' . escapeshellarg($domain['domain_tmp_path']));
-    passthru('mkdir -p ' . escapeshellarg($domain['domain_tmp_path']));
-
+    $domain['domain_tmp_path'] = "/miz-data/domains/$domain_id/tmp";
     $domains_runtime[$domain_id] = $domain;
 }
+unset($rows);
 
-
+ksort($domains_runtime, SORT_STRING);
+foreach ($domains_runtime as $domain_id => $domain) {
+    miz_domain::clear_preview((string) $domain_id);
+    miz::mkdir($domain['domain_tmp_path']);
+}
 
 // --- --- ---
 // --- PHP-FPM ---
@@ -55,10 +60,7 @@ if (true) {
     passthru('rm -rf /etc/php/*/fpm/pool.d/9-*.conf');
 
     foreach ($domains_runtime as $domain_id => $domain) {
-        if ($domain['mode'] != 'php') {
-            continue;
-        }
-        if (empty($domain['mode_php'])) {
+        if ($domain['mode'] !== 'php' || $domain['mode_php'] === '0') {
             continue;
         }
 
@@ -87,12 +89,12 @@ if (true) {
         $php_runtime_conf = $php_tpl;
 
         $custom_max_process = trim($domain['mode_php_fpm_max_process']);
-        if ($custom_max_process !== '' && ctype_digit($custom_max_process)) {
+        if ($custom_max_process !== '') {
             $php_runtime_conf = preg_replace('/^pm\.max_children\s*=\s*.*$/m', 'pm.max_children = ' . $custom_max_process, $php_runtime_conf);
 	        $php_runtime_conf = preg_replace('/^listen\.backlog\s*=\s*.*$/m', 'listen.backlog = ' . ($custom_max_process * 3), $php_runtime_conf);
         }
 
-        $custom_open_basedir = trim((string) ($domain['mode_php_fpm_ini_open_basedir'] ?? ''));
+        $custom_open_basedir = trim($domain['mode_php_fpm_ini_open_basedir']);
         if ($custom_open_basedir !== '') {
             $php_runtime_conf = preg_replace('/^php_admin_value\[open_basedir\]\s*=\s*.*$/m', 'php_admin_value[open_basedir] = ' . $custom_open_basedir, $php_runtime_conf);
         }
@@ -105,8 +107,6 @@ if (true) {
     }
 
     // reload all
-    $versions = miz_php::list_fpm();
-
     foreach ($versions as $v) {
         $php_fpm_cmd = 'php-fpm' . $v;
         exec($php_fpm_cmd . ' -t >/dev/null 2>&1', $test_output, $test_code);
@@ -145,8 +145,10 @@ if (true) {
         // gen tpl
         $apache_tpl = miz::gen_tpl('apache-vhost.conf', $domain);
 
-        if ($domain['mode'] != 'php') {
+        if ($domain['mode'] !== 'php') {
             $apache_tpl = miz::tpl_replace_block($apache_tpl, 'php', '');
+        } elseif ($domain['mode_php'] === '0') {
+            $apache_tpl = miz::tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
         }
 
         file_put_contents($domain['domain_tmp_path'] . '/apache.conf', $apache_tpl);
@@ -184,11 +186,9 @@ if (true) {
 
         // build info     
         if ($domain['mode'] == 'proxy') {
-            $curr_scheme = $domain['mode_proxy_scheme'] ?: 'http';
-            $curr_host = $domain['mode_proxy_host'] ?: '127.0.0.1';
-            $curr_port = $domain['mode_proxy_port'] ?: '8080';
-            } else {
-            $curr_scheme = 'http';
+            $curr_host = $domain['mode_proxy_host'];
+            $curr_port = $domain['mode_proxy_port'];
+        } else {
             $curr_host = '127.0.0.1';
             $curr_port = '18080';
         }
@@ -218,7 +218,7 @@ if (true) {
         $backend_name = "miz_backend_$i";
         $curr_fe .= "    use_backend {$backend_name} if $acl_name\n\n";
 
-        $max_conn = (int) ($domain['max_conn'] ?? 0);
+        $max_conn = (int) $domain['max_conn'];
         $max_conn_option = $max_conn === 0 ? '' : "maxconn {$max_conn}";
 
         $curr_be .= "

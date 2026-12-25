@@ -14,12 +14,13 @@ $pending = [];
 
 while (true) {
     $active = [];
-    foreach (miz_domain::get_all() as $site) {
-        if ($site['status'] !== 'on' || $site['ssl_mode'] !== 'auto') {
-            continue;
-        }
+    $groups = $DB->query(
+        "SELECT `domains` FROM `domains`
+         WHERE `status` = 'on' AND json_extract(`data`, '$.ssl_mode') = 'auto'"
+    )->fetchAll(PDO::FETCH_COLUMN);
 
-        foreach (miz_domain::parse_domains($site['domains']) as $domain) {
+    foreach ($groups as $group) {
+        foreach (explode("\n", trim($group, "\n")) as $domain) {
             if (str_starts_with($domain, '*.') || !filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
                 continue;
             }

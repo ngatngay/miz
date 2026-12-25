@@ -2,76 +2,17 @@
 
 class miz_ftp
 {
-    private const JSON_FILE = '/miz-data/ftptab.json';
     private const MAP_USER = 'www';
     private const USER_CONF_DIR = '/etc/vsftpd/virt_users.d';
     private const DB_FILE = '/etc/vsftpd/virt_users.db';
 
-    public static function config_tpl(): array
+    public static function validate(string $user, string $password, bool $editing = false): void
     {
-        return [
-            'password' => '',
-            'path' => '',
-        ];
-    }
-
-    public static function get_all(): array
-    {
-        if (!is_file(self::JSON_FILE)) {
-            return [];
+        if (!preg_match('/^[A-Za-z0-9._-]+$/D', $user) || !preg_match('/[A-Za-z0-9]/', $user)) {
+            throw new DomainException('User không hợp lệ.');
         }
-
-        $data = json_decode((string) file_get_contents(self::JSON_FILE), true);
-
-        if (!is_array($data)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($data as $user => $item) {
-            $items[(string) $user] = array_replace(
-                self::config_tpl(),
-                is_array($item) ? $item : []
-            );
-        }
-
-        ksort($items, SORT_STRING);
-
-        return $items;
-    }
-
-    public static function save_all(array $items): void
-    {
-        ksort($items, SORT_STRING);
-
-        if (is_link(self::JSON_FILE)) {
-            throw new RuntimeException('File JSON không hợp lệ.');
-        }
-
-        $json = json_encode(
-            (object) $items,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-        );
-
-        if ($json === false) {
-            throw new RuntimeException('Không encode được JSON.');
-        }
-
-        $old_umask = umask(0077);
-
-        try {
-            $written = file_put_contents(self::JSON_FILE, $json, LOCK_EX);
-        } finally {
-            umask($old_umask);
-        }
-
-        if ($written === false) {
-            throw new RuntimeException('Không ghi được ' . self::JSON_FILE);
-        }
-
-        if (!chmod(self::JSON_FILE, 0600)) {
-            throw new RuntimeException('Không chmod được ' . self::JSON_FILE);
+        if ((!$editing && $password === '') || preg_match('/[\x00\r\n]/', $password)) {
+            throw new DomainException('Password không hợp lệ.');
         }
     }
 
@@ -119,41 +60,19 @@ class miz_ftp
         return $exit_code === 0;
     }
 
-    public static function apply(array $items): array
+    public static function apply(): array
     {
+        global $DB;
+
         $tmp_source = null;
-
         try {
-            $prepared = [];
-
-            foreach ($items as $user => $item) {
-                $user = (string) $user;
-                $item = array_replace(
-                    self::config_tpl(),
-                    is_array($item) ? $item : []
-                );
-
-                $password = (string) $item['password'];
-                $path = self::normalize_path((string) $item['path']);
-
-                if (
-                    !preg_match('/^[A-Za-z0-9._-]+$/', $user)
-                    || $user === '.'
-                    || $user === '..'
-                    || !preg_match('/[A-Za-z0-9]/', $user)
-                ) {
-                    throw new RuntimeException('User không hợp lệ: ' . $user);
-                }
-
-                if ($password === '' || preg_match('/[\x00\r\n]/', $password)) {
-                    throw new RuntimeException('Password của [' . $user . '] không hợp lệ.');
-                }
-
-                $prepared[$user] = [
-                    'password' => $password,
-                    'dir' => '/home/www/' . $path,
-                ];
+            $lock = fopen('/miz-data/ftp.lock', 'c');
+            if (!$lock || !flock($lock, LOCK_EX)) {
+                throw new RuntimeException('Không thể khóa cấu hình FTP.');
             }
+            $items = $DB->query(
+                'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
+            )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
 
             $conf_dir = escapeshellarg(self::USER_CONF_DIR);
 
@@ -163,8 +82,8 @@ class miz_ftp
 
             $virt = '';
 
-            foreach ($prepared as $user => $data) {
-                $dir = $data['dir'];
+            foreach ($items as $user => $data) {
+                $dir = '/home/www/' . $data['path'];
 
                 if (!is_dir($dir)) {
                     $cmd = 'sudo -u ' . escapeshellarg(self::MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
@@ -189,7 +108,7 @@ class miz_ftp
                 $virt .= $user . "\n" . $data['password'] . "\n";
             }
 
-            $tmp_source = @tempnam('/miz-data', 'ftptab.json-tmpdb-');
+            $tmp_source = @tempnam('/miz-data', 'miz-ftp-');
 
             if ($tmp_source === false || strpos($tmp_source, '/miz-data/') !== 0) {
                 throw new RuntimeException('Không tạo được file tạm DB.');

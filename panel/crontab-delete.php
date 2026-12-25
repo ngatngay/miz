@@ -11,14 +11,13 @@ $stmt->closeCursor();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $DB->prepare('DELETE FROM `crons` WHERE `id` = ?')->execute([$id]);
-    try {
-        miz_cron::deploy();
+    $error = miz_cron::deploy();
+    if ($error === null) {
         header('Location: /crontab.php?done=delete');
         exit;
-    } catch (RuntimeException $e) {
-        $error = 'Đã xóa cron trong SQLite. ' . $e->getMessage();
-        $item = false;
     }
+    $error = 'Đã xóa cron trong SQLite. ' . $error;
+    $item = false;
 }
 
 $site_title = 'Xóa cron';

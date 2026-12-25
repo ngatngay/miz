@@ -26,7 +26,13 @@ if ($is_edit_mode) {
         exit;
     }
 
-    $forms = json_decode($site['data'], true, flags: JSON_THROW_ON_ERROR);
+    $forms = json_decode($site['data'], true);
+    if (!is_array($forms)) {
+        require SITE_HEADER;
+        echo '<div class="alert alert-danger">JSON domain không hợp lệ.</div>';
+        require SITE_FOOTER;
+        exit;
+    }
     $forms['domains'] = trim($site['domains'], "\n");
     $forms['status'] = $site['status'];
     $forms['mode'] = $site['mode'];
@@ -54,10 +60,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $saved = false;
         $DB->exec('BEGIN IMMEDIATE');
         try {
-            $id = miz_domain::save($forms, $id);
-            $saved = true;
-        } catch (DomainException $e) {
-            $errors[] = $e->getMessage();
+            $result = miz_domain::save($forms, $id);
+            if (is_int($result)) {
+                $id = $result;
+                $saved = true;
+            } else {
+                $errors[] = $result;
+            }
+        } catch (PDOException $e) {
+            $errors[] = 'Không lưu được domain.';
         } finally {
             $DB->exec($saved ? 'COMMIT' : 'ROLLBACK');
         }

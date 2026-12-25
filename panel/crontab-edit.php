@@ -42,31 +42,37 @@ if ($id !== null) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $data = array_intersect_key($_POST, $item) + $item;
-    $saved = false;
-    try {
-        miz_cron::validate($data);
-        $action = $id === null ? 'add' : 'edit';
-        if ($id === null) {
-            $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
-                    VALUES (:user, :expression, :cmd, :desc)';
-        } else {
-            $sql = 'UPDATE `crons` SET `user` = :user, `expression` = :expression,
-                        `cmd` = :cmd, `desc` = :desc WHERE `id` = :id';
-            $data['id'] = $id;
-        }
+    $error = miz_cron::validate($data);
+    if ($error !== null) {
+        $errors[] = $error;
+    } else {
+        try {
+            $action = $id === null ? 'add' : 'edit';
+            if ($id === null) {
+                $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
+                        VALUES (:user, :expression, :cmd, :desc)';
+            } else {
+                $sql = 'UPDATE `crons` SET `user` = :user, `expression` = :expression,
+                            `cmd` = :cmd, `desc` = :desc WHERE `id` = :id';
+                $data['id'] = $id;
+            }
 
-        $stmt = $DB->prepare($sql);
-        $stmt->execute($data);
-        if (!$stmt->rowCount()) {
-            throw new DomainException('Cron không còn tồn tại.');
+            $stmt = $DB->prepare($sql);
+            $stmt->execute($data);
+            if (!$stmt->rowCount()) {
+                $errors[] = 'Cron không còn tồn tại.';
+            } else {
+                $id ??= (int) $DB->lastInsertId();
+                $error = miz_cron::deploy();
+                if ($error === null) {
+                    header('Location: /crontab.php?done=' . $action);
+                    exit;
+                }
+                $errors[] = 'Đã lưu cron trong SQLite. ' . $error;
+            }
+        } catch (PDOException $e) {
+            $errors[] = 'Không lưu hoặc áp dụng được cron.';
         }
-        $id ??= (int) $DB->lastInsertId();
-        $saved = true;
-        miz_cron::deploy();
-        header('Location: /crontab.php?done=' . $action);
-        exit;
-    } catch (DomainException | RuntimeException $e) {
-        $errors[] = ($saved ? 'Đã lưu cron trong SQLite. ' : '') . $e->getMessage();
     }
 
     $item = array_replace($item, array_filter($data, 'is_string'));

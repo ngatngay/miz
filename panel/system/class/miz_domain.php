@@ -31,19 +31,19 @@ class miz_domain
     }
 
     // Bên gọi mở transaction trước khi kiểm tra trùng.
-    public static function save(array $data, ?int $id = null): int
+    public static function save(array $data, ?int $id = null): int|string
     {
         global $DB;
 
         $names = array_unique(preg_split('/\s+/', strtolower($data['domains']), -1, PREG_SPLIT_NO_EMPTY));
         if (!$names) {
-            throw new DomainException('Vui lòng nhập ít nhất một domain.');
+            return 'Vui lòng nhập ít nhất một domain.';
         }
 
         foreach ($names as $name) {
             $host = str_starts_with($name, '*.') ? substr($name, 2) : $name;
             if (strlen($host) > 253 || !preg_match('/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/D', $host)) {
-                throw new DomainException("Domain không hợp lệ ($name).");
+                return "Domain không hợp lệ ($name).";
             }
         }
 
@@ -51,13 +51,13 @@ class miz_domain
             || !in_array($data['mode'], ['php', 'static', 'proxy'], true)
             || !in_array($data['ssl_mode'], ['auto', 'self_signed'], true)
         ) {
-            throw new DomainException('Trạng thái, mode hoặc SSL mode không hợp lệ.');
+            return 'Trạng thái, mode hoặc SSL mode không hợp lệ.';
         }
 
         foreach (['dir', 'dir_run'] as $key) {
             $data[$key] = trim($data[$key], '/');
             if (in_array('..', explode('/', $data[$key]), true) || preg_match('/[\x00\r\n]/', $data[$key])) {
-                throw new DomainException("Đường dẫn không hợp lệ ($key).");
+                return "Đường dẫn không hợp lệ ($key).";
             }
         }
 
@@ -65,11 +65,11 @@ class miz_domain
             $data['max_conn'] = '0';
         }
         if (!preg_match('/^[0-9]+$/D', $data['max_conn'])) {
-            throw new DomainException('Max Connection phải là số nguyên không âm.');
+            return 'Max Connection phải là số nguyên không âm.';
         }
         if ($data['mode'] === 'php' && (!preg_match('/^(0|[0-9]+\.[0-9]+)$/D', $data['mode_php'])
             || !preg_match('/^[0-9]*$/D', $data['mode_php_fpm_max_process']))) {
-            throw new DomainException('Phiên bản PHP hoặc số process không hợp lệ.');
+            return 'Phiên bản PHP hoặc số process không hợp lệ.';
         }
         if ($data['mode'] === 'proxy') {
             $port = $data['mode_proxy_port'];
@@ -77,7 +77,7 @@ class miz_domain
                 || !preg_match('/^[a-zA-Z0-9.:\[\]_-]+$/D', $data['mode_proxy_host'])
                 || !preg_match('/^[0-9]+$/D', $port) || (int) $port < 1 || (int) $port > 65535
             ) {
-                throw new DomainException('Cấu hình proxy không hợp lệ.');
+                return 'Cấu hình proxy không hợp lệ.';
             }
         }
 
@@ -88,7 +88,7 @@ class miz_domain
             $stmt->execute(['id' => $id, 'domain' => "%\n{$name}\n%"]);
             $owner = $stmt->fetchColumn();
             if ($owner !== false) {
-                throw new DomainException("Domain {$name} đã có trong cấu hình #{$owner}.");
+                return "Domain {$name} đã có trong cấu hình #{$owner}.";
             }
         }
 
@@ -99,7 +99,10 @@ class miz_domain
             'date_updated' => time(),
         ];
         unset($data['domains'], $data['status'], $data['mode']);
-        $params['data'] = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $params['data'] = json_encode($data);
+        if ($params['data'] === false) {
+            return 'Không encode được dữ liệu domain.';
+        }
 
         if ($id === null) {
             $params['date_created'] = $params['date_updated'];
@@ -114,7 +117,7 @@ class miz_domain
         $stmt = $DB->prepare($sql);
         $stmt->execute($params);
         if (!$stmt->rowCount()) {
-            throw new DomainException('Domain không còn tồn tại.');
+            return 'Domain không còn tồn tại.';
         }
 
         return $id ?? (int) $DB->lastInsertId();

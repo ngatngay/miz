@@ -17,10 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $domain) {
 }
 
 if ($domain) {
-    $data = json_decode($domain['data'], true, flags: JSON_THROW_ON_ERROR);
+    $data = json_decode($domain['data'], true);
     unset($domain['data']);
     $domain['domains'] = trim($domain['domains']);
-    $domain += $data;
+    if (is_array($data)) {
+        $domain += $data;
+    } else {
+        $domain['data_error'] = 'JSON domain không hợp lệ.';
+    }
 }
 
 $site_title = 'xoá domain';

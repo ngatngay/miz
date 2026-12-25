@@ -6,14 +6,15 @@ class miz_ftp
     private const USER_CONF_DIR = '/etc/vsftpd/virt_users.d';
     private const DB_FILE = '/etc/vsftpd/virt_users.db';
 
-    public static function validate(string $user, string $password, bool $editing = false): void
+    public static function validate(string $user, string $password, bool $editing = false): ?string
     {
         if (!preg_match('/^[A-Za-z0-9._-]+$/D', $user) || !preg_match('/[A-Za-z0-9]/', $user)) {
-            throw new DomainException('User không hợp lệ.');
+            return 'User không hợp lệ.';
         }
         if ((!$editing && $password === '') || preg_match('/[\x00\r\n]/', $password)) {
-            throw new DomainException('Password không hợp lệ.');
+            return 'Password không hợp lệ.';
         }
+        return null;
     }
 
     public static function sanitize_user(string $user): string
@@ -24,10 +25,10 @@ class miz_ftp
         return trim((string) $user);
     }
 
-    public static function normalize_path(string $path): string
+    public static function normalize_path(string $path): ?string
     {
         if (preg_match('/[\x00-\x1F\x7F]/', $path)) {
-            throw new RuntimeException('Path chứa ký tự không hợp lệ.');
+            return null;
         }
 
         $path = trim($path);
@@ -42,7 +43,7 @@ class miz_ftp
             }
 
             if ($part === '..') {
-                throw new RuntimeException('Path không được chứa "..".');
+                return null;
             }
 
             $parts[] = $part;
@@ -68,7 +69,7 @@ class miz_ftp
         try {
             $lock = fopen('/miz-data/ftp.lock', 'c');
             if (!$lock || !flock($lock, LOCK_EX)) {
-                throw new RuntimeException('Không thể khóa cấu hình FTP.');
+                return [false, 'Không thể khóa cấu hình FTP.'];
             }
             $items = $DB->query(
                 'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
@@ -77,7 +78,7 @@ class miz_ftp
             $conf_dir = escapeshellarg(self::USER_CONF_DIR);
 
             if (!self::run("(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)", $output)) {
-                throw new RuntimeException('Không tạo lại được ' . self::USER_CONF_DIR . "\n" . $output);
+                return [false, 'Không tạo lại được ' . self::USER_CONF_DIR . "\n" . $output];
             }
 
             $virt = '';
@@ -89,7 +90,7 @@ class miz_ftp
                     $cmd = 'sudo -u ' . escapeshellarg(self::MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
 
                     if (!self::run($cmd, $output)) {
-                        throw new RuntimeException('Không tạo được thư mục ' . $dir . "\n" . $output);
+                        return [false, 'Không tạo được thư mục ' . $dir . "\n" . $output];
                     }
                 }
 
@@ -100,7 +101,7 @@ class miz_ftp
                 $conf_file = self::USER_CONF_DIR . '/' . $user;
 
                 if (file_put_contents($conf_file, $conf) === false) {
-                    throw new RuntimeException('Không ghi được ' . $conf_file);
+                    return [false, 'Không ghi được ' . $conf_file];
                 }
 
                 chmod($conf_file, 0644);
@@ -111,19 +112,19 @@ class miz_ftp
             $tmp_source = @tempnam('/miz-data', 'miz-ftp-');
 
             if ($tmp_source === false || strpos($tmp_source, '/miz-data/') !== 0) {
-                throw new RuntimeException('Không tạo được file tạm DB.');
+                return [false, 'Không tạo được file tạm DB.'];
             }
 
             if (!chmod($tmp_source, 0600)) {
-                throw new RuntimeException('Không chmod được file tạm DB.');
+                return [false, 'Không chmod được file tạm DB.'];
             }
 
             if (file_put_contents($tmp_source, $virt, LOCK_EX) === false) {
-                throw new RuntimeException('Không ghi được file tạm DB.');
+                return [false, 'Không ghi được file tạm DB.'];
             }
 
             if (!self::run('rm -f -- ' . escapeshellarg(self::DB_FILE), $output)) {
-                throw new RuntimeException("Không xoá được DB cũ.\n" . $output);
+                return [false, "Không xoá được DB cũ.\n" . $output];
             }
 
             $output = '';
@@ -140,32 +141,30 @@ class miz_ftp
             }
 
             if (!$db_loaded) {
-                throw new RuntimeException(
-                    'db_load lỗi' . ($output !== '' ? "\n" . $output : '')
-                );
+                return [false, 'db_load lỗi' . ($output !== '' ? "\n" . $output : '')];
             }
 
             clearstatcache(true, self::DB_FILE);
 
             if (!is_file(self::DB_FILE) || (int) filesize(self::DB_FILE) === 0) {
-                throw new RuntimeException('DB không được tạo.');
+                return [false, 'DB không được tạo.'];
             }
 
             if (!chmod(self::DB_FILE, 0600)) {
-                throw new RuntimeException('Không chmod được DB.');
+                return [false, 'Không chmod được DB.'];
             }
 
             $pam = "auth required pam_userdb.so db=/etc/vsftpd/virt_users\n"
                 . "account required pam_userdb.so db=/etc/vsftpd/virt_users\n";
 
             if (file_put_contents('/etc/pam.d/vsftpd', $pam) === false) {
-                throw new RuntimeException('Không ghi được /etc/pam.d/vsftpd');
+                return [false, 'Không ghi được /etc/pam.d/vsftpd'];
             }
 
             chmod('/etc/pam.d/vsftpd', 0644);
 
             if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
-                throw new RuntimeException('Không copy được /etc/vsftpd.conf');
+                return [false, 'Không copy được /etc/vsftpd.conf'];
             }
 
             chmod('/etc/vsftpd.conf', 0644);
@@ -173,14 +172,12 @@ class miz_ftp
             $output = '';
 
             if (!self::run('systemctl restart vsftpd', $output)) {
-                throw new RuntimeException(
-                    'Restart vsftpd lỗi' . ($output !== '' ? "\n" . $output : '')
-                );
+                return [false, 'Restart vsftpd lỗi' . ($output !== '' ? "\n" . $output : '')];
             }
 
             return [true, ''];
-        } catch (Throwable $e) {
-            return [false, $e->getMessage()];
+        } catch (PDOException $e) {
+            return [false, 'Không đọc được dữ liệu FTP.'];
         } finally {
             if (is_string($tmp_source) && is_file($tmp_source)) {
                 @unlink($tmp_source);

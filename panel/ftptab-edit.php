@@ -39,48 +39,60 @@ if ($id !== null) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
-    try {
-        if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
-            throw new DomainException('Dữ liệu FTP không hợp lệ.');
-        }
+    if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
+        $errors[] = 'Dữ liệu FTP không hợp lệ.';
+    } else {
         $item['user'] = miz_ftp::sanitize_user($_POST['user'] ?? '');
-        $item['path'] = miz_ftp::normalize_path($_POST['path'] ?? '');
+        $path = miz_ftp::normalize_path($_POST['path'] ?? '');
         $password = $_POST['password'] ?? '';
-        miz_ftp::validate($item['user'], $password, $id !== null);
 
-        $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
-        $stmt->execute(['id' => $id, 'user' => $item['user']]);
-        if ($stmt->fetchColumn() !== false) {
-            throw new DomainException('User đã tồn tại.');
-        }
-
-        $action = $id === null ? 'add' : 'edit';
-        if ($id === null) {
-            $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
-                ->execute([$item['user'], $item['path'], $password]);
-            $id = (int) $DB->lastInsertId();
+        if ($path === null) {
+            $errors[] = 'Path không hợp lệ.';
         } else {
-            $stmt = $DB->prepare(
-                "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
-                 WHERE `id` = ?"
-            );
-            $stmt->execute([$item['user'], $item['path'], $password, $id]);
-            if (!$stmt->rowCount()) {
-                throw new DomainException('Tài khoản FTP không còn tồn tại.');
+            $item['path'] = $path;
+        }
+
+        $error = miz_ftp::validate($item['user'], $password, $id !== null);
+        if ($error !== null) {
+            $errors[] = $error;
+        }
+    }
+
+    if (!$errors) {
+        try {
+            $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
+            $stmt->execute(['id' => $id, 'user' => $item['user']]);
+            if ($stmt->fetchColumn() !== false) {
+                $errors[] = 'User đã tồn tại.';
+            } else {
+                $action = $id === null ? 'add' : 'edit';
+                if ($id === null) {
+                    $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
+                        ->execute([$item['user'], $item['path'], $password]);
+                    $id = (int) $DB->lastInsertId();
+                } else {
+                    $stmt = $DB->prepare(
+                        "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
+                         WHERE `id` = ?"
+                    );
+                    $stmt->execute([$item['user'], $item['path'], $password, $id]);
+                    if (!$stmt->rowCount()) {
+                        $errors[] = 'Tài khoản FTP không còn tồn tại.';
+                    }
+                }
+
+                if (!$errors) {
+                    [$ok, $output] = miz_ftp::apply();
+                    if ($ok) {
+                        header('Location: /ftptab.php?done=' . $action);
+                        exit;
+                    }
+                    $errors[] = 'Đã lưu trong SQLite. Không áp dụng được cấu hình FTP. ' . $output;
+                }
             }
+        } catch (PDOException $e) {
+            $errors[] = ($e->errorInfo[1] ?? null) === 19 ? 'User đã tồn tại.' : 'Không lưu được tài khoản FTP.';
         }
-
-        [$ok, $output] = miz_ftp::apply();
-        if (!$ok) {
-            throw new RuntimeException('Đã lưu trong SQLite. Không áp dụng được cấu hình FTP. ' . $output);
-        }
-
-        header('Location: /ftptab.php?done=' . $action);
-        exit;
-    } catch (PDOException $e) {
-        $errors[] = ($e->errorInfo[1] ?? null) === 19 ? 'User đã tồn tại.' : 'Không lưu được tài khoản FTP.';
-    } catch (DomainException | RuntimeException $e) {
-        $errors[] = $e->getMessage();
     }
 }
 

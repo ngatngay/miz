@@ -12,7 +12,11 @@ $rows = $DB->query(
 )->fetchAll();
 
 foreach ($rows as $row) {
-    $domain = json_decode($row['data'], true, flags: JSON_THROW_ON_ERROR);
+    $domain = json_decode($row['data'], true);
+    if (!is_array($domain)) {
+        fwrite(STDERR, "JSON domain không hợp lệ: {$row['domains']}\n");
+        exit(1);
+    }
     $domain['mode'] = $row['mode'];
     $domain['domains_arr'] = explode("\n", trim($row['domains'], "\n"));
     $domain['domain'] = $domain['domains_arr'][0];
@@ -22,7 +26,8 @@ foreach ($rows as $row) {
     if ($domain['mode'] === 'php' && $domain['mode_php'] !== '0'
         && !in_array($domain['mode_php'], $versions, true)
     ) {
-        throw new RuntimeException("Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.");
+        fwrite(STDERR, "Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.\n");
+        exit(1);
     }
 
     $domain['dir'] = trim($domain['dir']);
@@ -274,7 +279,11 @@ backend $backend_name
 if (true) {
     echo "\nĐang cấu hình CRON...\n";
 
-    miz_cron::deploy();
+    $error = miz_cron::deploy();
+    if ($error !== null) {
+        fwrite(STDERR, $error . "\n");
+        exit(1);
+    }
 }
 
 

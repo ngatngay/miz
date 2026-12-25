@@ -28,7 +28,8 @@ if (php_sapi_name() === 'cli') {
 }
 
 if (!is_file('/miz-data/data.db')) {
-    throw new RuntimeException('Chưa khởi tạo /miz-data/data.db.');
+    error_log('Chưa khởi tạo /miz-data/data.db.');
+    exit(1);
 }
 
 $DB = new PDO('sqlite:/miz-data/data.db', options: [

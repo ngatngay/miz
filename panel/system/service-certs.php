@@ -52,10 +52,9 @@ while (true) {
 
     $previous = [];
     foreach ($pending as $domain => $_) {
-        try {
-            miz_cert::commit($domain, $previous);
-        } catch (RuntimeException $e) {
-            error_log($e->getMessage());
+        $error = miz_cert::commit($domain, $previous);
+        if ($error !== null) {
+            error_log($error);
             $next[$domain] = time() + 3600;
         }
     }
@@ -63,7 +62,7 @@ while (true) {
     if (miz_cert::sync($active, $previous)) {
         $pending = [];
     } else {
-        error_log('HAProxy reload failed, restored previous certificates.');
+        error_log('HAProxy reload failed, rollback attempted.');
     }
 
     if (time() - START_TIME >= 86400) {

@@ -29,11 +29,11 @@ class miz_cert
         return [$code, $output];
     }
 
-    private static function write(string $path, string $pem): void
+    private static function write(string $path, string $pem): ?string
     {
         $tmp = tempnam(dirname(self::DIR), 'miz-cert-');
         if (!$tmp) {
-            throw new RuntimeException("Không tạo được file tạm cho {$path}");
+            return "Không tạo được file tạm cho {$path}";
         }
 
         try {
@@ -41,34 +41,39 @@ class miz_cert
                 || !chown($tmp, 'haproxy') || !chgrp($tmp, 'haproxy')
                 || !rename($tmp, $path)
             ) {
-                throw new RuntimeException("Không ghi được {$path}");
+                return "Không ghi được {$path}";
             }
         } finally {
             if (is_file($tmp)) {
                 unlink($tmp);
             }
         }
+        return null;
     }
 
-    public static function commit(string $domain, array &$previous): void
+    public static function commit(string $domain, array &$previous): ?string
     {
         $dir = "/miz-data/acme/{$domain}";
         $chain = file_get_contents("{$dir}/fullchain.cer");
         $key = file_get_contents("{$dir}/{$domain}.key");
         if (!$chain || !$key || !openssl_x509_check_private_key($chain, $key)) {
-            throw new RuntimeException("Certificate hoặc private key không hợp lệ cho {$domain}");
+            return "Certificate hoặc private key không hợp lệ cho {$domain}";
         }
 
         $path = self::DIR . "/9-{$domain}.pem";
         $pem = rtrim($chain) . "\n" . $key;
         $old = is_file($path) ? file_get_contents($path) : null;
         if ($old === false) {
-            throw new RuntimeException("Không đọc được {$path}");
+            return "Không đọc được {$path}";
         }
         if ($pem !== $old) {
-            self::write($path, $pem);
+            $error = self::write($path, $pem);
+            if ($error !== null) {
+                return $error;
+            }
             $previous[$path] = $old;
         }
+        return null;
     }
 
     public static function sync(array $active, array $previous): bool
@@ -96,7 +101,10 @@ class miz_cert
             if ($old === null) {
                 unlink($path);
             } else {
-                self::write($path, $old);
+                $error = self::write($path, $old);
+                if ($error !== null) {
+                    error_log($error);
+                }
             }
         }
         return false;

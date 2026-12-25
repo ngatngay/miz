@@ -1,7 +1,7 @@
 <?php
 
 define('ACCESS', true);
-require __DIR__ . '/_init.php';
+require __DIR__ . '/system/init.php';
 
 $user = (string) ($_GET['user'] ?? $_POST['user'] ?? '');
 $items = miz_ftp::get_all();

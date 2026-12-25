@@ -1,7 +1,7 @@
 <?php
 
 define('ACCESS', true);
-require __DIR__ . '/_init.php';
+require __DIR__ . '/system/init.php';
 
 $id = (string) ($_GET['id'] ?? $_POST['id'] ?? '');
 $items = miz_cron::get_all();

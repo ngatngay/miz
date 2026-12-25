@@ -258,7 +258,7 @@ After=haproxy.service apache2.service miz-admin-php-fpm.service
 [Service]
 Type=exec
 Environment=MIZ_SERVICE=true
-ExecStart=/usr/bin/php /miz/panel/_service-config.php
+ExecStart=/usr/bin/php /miz/panel/system/service-config.php
 Restart=always
 RestartSec=3
 
@@ -276,7 +276,7 @@ After=miz-admin-config.service
 Type=exec
 Environment=MIZ_SERVICE=true
 UMask=0077
-ExecStart=/usr/bin/php /miz/panel/_service-certs.php
+ExecStart=/usr/bin/php /miz/panel/system/service-certs.php
 Restart=always
 RestartSec=3
 

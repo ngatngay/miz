@@ -119,6 +119,6 @@ class miz
 ///
 
 
-foreach (glob(__DIR__ . '/lib/miz_*.php') as $f) {
+foreach (glob(__DIR__ . '/panel/system/class/miz_*.php') as $f) {
     include $f;
 }

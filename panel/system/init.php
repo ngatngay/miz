@@ -7,7 +7,7 @@ define('SITE_FOOTER', __DIR__ . '/footer.php');
 
 function panel_item_id(): ?int
 {
-    $id = $_GET['id'] ?? $_POST['id'] ?? null;
+    $id = $_GET['id'] ?? null;
     if ($id === null) {
         return null;
     }

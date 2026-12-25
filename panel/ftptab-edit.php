@@ -113,10 +113,6 @@ require SITE_HEADER;
 
 <?php if ($item) { ?>
 <form method="post">
-    <?php if ($is_edit) { ?>
-    <input type="hidden" name="id" value="<?= $id ?>">
-    <?php } ?>
-
     <div class="card shadow-sm mb-3 small">
         <div class="card-body">
             <?php ftptab_fields($item, $is_edit); ?>

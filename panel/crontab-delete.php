@@ -42,7 +42,6 @@ require SITE_HEADER;
 </div>
 
 <form method="post" class="d-flex gap-2">
-    <input type="hidden" name="id" value="<?= e($id) ?>">
     <button type="submit" class="btn btn-danger btn-sm">Xóa cron</button>
     <a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Hủy</a>
 </form>

@@ -245,7 +245,7 @@ class miz_ftp
 
             chmod('/etc/pam.d/vsftpd', 0644);
 
-            if (!copy('/miz/tpl/vsftpd.conf', '/etc/vsftpd.conf')) {
+            if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
                 throw new RuntimeException('Không copy được /etc/vsftpd.conf');
             }
 

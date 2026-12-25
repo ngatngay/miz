@@ -74,7 +74,7 @@ usermod -aG www,miz-admin www-data
 
 # >> tối ưu kernel
 
-cp -f /miz/tpl/sysctl.conf /etc/sysctl.d/99-zzz.conf
+cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-zzz.conf
 sysctl --system
 
 # <<
@@ -82,7 +82,7 @@ sysctl --system
 # >> bảo mật hệ thống
 
 (
-    cp -r /miz/tpl/fail2ban/. /etc/fail2ban/
+    cp -r /miz/template/fail2ban/. /etc/fail2ban/
     systemctl restart fail2ban
 )
 
@@ -90,14 +90,14 @@ sysctl --system
 
 # >> giới hạn nhật ký
 
-cp -f /miz/tpl/systemd-journald.conf /etc/systemd/journald.conf
+cp -f /miz/template/systemd-journald.conf /etc/systemd/journald.conf
 systemctl restart systemd-journald
 
 # <<
 
 
 # >> cấu hình shell
-cp -r /miz/tpl/fish/* /etc/fish/
+cp -r /miz/template/fish/* /etc/fish/
 chsh -s /usr/bin/fish root
 
 sudo update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60

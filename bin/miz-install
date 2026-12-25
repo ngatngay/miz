@@ -69,7 +69,7 @@ if [ ! -s "/miz-data/app/phpmyadmin/index.php" ]; then
     rm -rf "/miz-data/app/phpMyAdmin-"* "/miz-data/app/phpmyadmin"
     unzip -oq /miz-data/app/phpmyadmin.zip -d "/miz-data/app"
     mv "/miz-data/app/phpMyAdmin-"* "/miz-data/app/phpmyadmin"
-    cp /miz/tpl/phpmyadmin.config.php "/miz-data/app/phpmyadmin/config.inc.php"
+    cp /miz/template/phpmyadmin.config.php "/miz-data/app/phpmyadmin/config.inc.php"
 fi
 
 chmod 711 /miz-data/app
@@ -101,7 +101,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/sbin/php-fpm8.3 --allow-to-run-as-root --fpm-config /miz/tpl/php-fpm-pool-admin.conf --nodaemonize
+ExecStart=/usr/sbin/php-fpm8.3 --allow-to-run-as-root --fpm-config /miz/template/php-fpm-pool-admin.conf --nodaemonize
 Restart=always
 RestartSec=2
 
@@ -138,8 +138,8 @@ phpenmod -v ALL -s ALL sysvshm sysvmsg sysvsem msgpack imagick imap mcrypt opcac
 # php
 for p in $(miz_php_list); do
     # config
-    cp -f /miz/tpl/php-cli.ini /etc/php/${p}/cli/conf.d/z-nightmare.ini
-    cp -f /miz/tpl/php.ini /etc/php/${p}/fpm/conf.d/z-nightmare.ini
+    cp -f /miz/template/php-cli.ini /etc/php/${p}/cli/conf.d/z-nightmare.ini
+    cp -f /miz/template/php.ini /etc/php/${p}/fpm/conf.d/z-nightmare.ini
 
     #pool
     pool_dir=/etc/php/${p}/fpm/pool.d
@@ -148,8 +148,8 @@ for p in $(miz_php_list); do
     export tpl_php=$p
     export php=$p
 
-    envsubst < /miz/tpl/php-fpm.conf > /etc/php/$p/fpm/php-fpm.conf
-    envsubst < /miz/tpl/php-fpm-pool-default.conf > $pool_dir/www.conf
+    envsubst < /miz/template/php-fpm.conf > /etc/php/$p/fpm/php-fpm.conf
+    envsubst < /miz/template/php-fpm-pool-default.conf > $pool_dir/www.conf
 done
 
 for p in $(miz_php_list); do
@@ -176,12 +176,12 @@ a2dismod -f '*' || true
 a2enmod access_compat alias auth_basic authn_core authn_file authz_core authz_host authz_user autoindex deflate dir env expires filter headers mime mpm_event proxy proxy_fcgi proxy_http remoteip rewrite setenvif || true
 # xsendfile status reqtimeout http2 proxy_http2 ssl socache_shmcb
 
-cp /miz/tpl/apache.conf /etc/apache2/conf-available/0-nightmare.conf
+cp /miz/template/apache.conf /etc/apache2/conf-available/0-nightmare.conf
 a2disconf '*' 1>/dev/null || true
 a2enconf '0-*' 1>/dev/null
 
 rm -f /etc/apache2/sites-available/*
-cp -f /miz/tpl/apache-vhost-default.conf /etc/apache2/sites-available/0-nightmare.conf
+cp -f /miz/template/apache-vhost-default.conf /etc/apache2/sites-available/0-nightmare.conf
 
 a2dissite '*' >/dev/null
 a2ensite '*' >/dev/null
@@ -245,7 +245,7 @@ chown haproxy:haproxy "$CERT"
 chmod 600 "$CERT"
 
 
-cp -f /miz/tpl/haproxy.cfg /etc/haproxy/haproxy.cfg
+cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
 

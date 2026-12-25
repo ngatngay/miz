@@ -84,7 +84,7 @@ class miz
 
     public static function get_tpl(string $name): string
     {
-        $file = '/miz/tpl/' . $name;
+        $file = '/miz/template/' . $name;
 
         if (is_file($file)) {
             return file_get_contents($file);

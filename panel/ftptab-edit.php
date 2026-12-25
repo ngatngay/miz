@@ -1,7 +1,7 @@
 <?php
 
 define('ACCESS', true);
-require __DIR__ . '/_init.php';
+require __DIR__ . '/system/init.php';
 
 function ftptab_fields(array $item, string $user = '', bool $is_edit = false): void
 {

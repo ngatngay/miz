@@ -4,7 +4,7 @@ define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
 $site_title = 'crontab';
-$items = miz_cron::get_all();
+$items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
 $done = (string) ($_GET['done'] ?? '');
 
 require SITE_HEADER;
@@ -26,9 +26,8 @@ if (!$items) {
     echo '<div class="alert alert-info">Chưa có cron nào.</div>';
 }
 
-foreach ($items as $id => $item) {
-    $id = (string) $id;
-    $item = array_replace(miz_cron::config_tpl(), is_array($item) ? $item : []);
+foreach ($items as $item) {
+    $id = $item['id'];
 
     echo '<div class="card shadow-sm mb-3 small">';
     echo '<div class="card-body">';
@@ -43,8 +42,8 @@ foreach ($items as $id => $item) {
     }
 
     echo '<div class="d-flex gap-2">';
-    echo '<a class="btn btn-warning btn-sm" href="/crontab-edit.php?id=' . rawurlencode($id) . '">Sửa</a>';
-    echo '<a class="btn btn-danger btn-sm" href="/crontab-delete.php?id=' . rawurlencode($id) . '">Xóa</a>';
+    echo '<a class="btn btn-warning btn-sm" href="/crontab-edit.php?id=' . $id . '">Sửa</a>';
+    echo '<a class="btn btn-danger btn-sm" href="/crontab-delete.php?id=' . $id . '">Xóa</a>';
     echo '</div>';
     echo '</div>';
     echo '</div>';

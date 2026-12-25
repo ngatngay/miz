@@ -27,6 +27,26 @@ if (php_sapi_name() === 'cli') {
     }
 }
 
+if (!is_file('/miz-data/data.db')) {
+    error_log('Chưa khởi tạo /miz-data/data.db.');
+    exit(1);
+}
+
+$DB = new PDO('sqlite:/miz-data/data.db', options: [
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+]);
+
+function setting_get_keepalive(): int
+{
+    global $DB;
+
+    $value = $DB->query(
+        "SELECT `value` FROM `settings` WHERE `key` = 'http_keepalive'"
+    )->fetchColumn();
+
+    return $value === false ? 60 : (int) $value;
+}
+
 function dump(...$vars)
 {
     var_dump(...$vars);

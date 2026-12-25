@@ -7,7 +7,7 @@ $site_title = 'domain list';
 
 require SITE_HEADER;
 
-$domains = miz_domain::get_all();
+$domains = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` ORDER BY `domains`')->fetchAll();
 
 ?>
 
@@ -25,8 +25,9 @@ $domains = miz_domain::get_all();
     <a href="/cmd.php?cmd=/miz/bin/miz-deploy" class="btn btn-sm btn-success">CẬP NHẬT CÀI ĐẶT</a>
 </div>
 
-<?php foreach ($domains as $domain_id => $domain_config) {
-    $domain_list = miz_domain::parse_domains($domain_config['domains']);
+<?php foreach ($domains as $domain_config) {
+    $domain_id = $domain_config['id'];
+    $domain_list = explode("\n", trim($domain_config['domains'], "\n"));
 ?>
 <div id="domain-<?= e($domain_id) ?>" class="card shadow-sm mb-3">
     <div class="card-body">
@@ -46,8 +47,8 @@ $domains = miz_domain::get_all();
         
         <span class="badge text-bg-dark">|</span>
 
-        <a class="badge text-bg-warning" href="/domain-edit.php?id=<?= rawurlencode($domain_id) ?>">[SỬA]</a>
-        <a class="badge text-bg-danger" href="/domain-delete.php?id=<?= rawurlencode($domain_id) ?>">[XÓA]</a>
+        <a class="badge text-bg-warning" href="/domain-edit.php?id=<?= $domain_id ?>">[SỬA]</a>
+        <a class="badge text-bg-danger" href="/domain-delete.php?id=<?= $domain_id ?>">[XÓA]</a>
     </div>
     </div>
 </div>

@@ -3,104 +3,81 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-// pre
-foreach ($_POST as $key => $value) {
-    $_POST[$key] = is_string($value) ? trim($value) : $value;
-}
-
-// run
-$id = (string) ($_GET['id'] ?? '');   
+$id = panel_item_id();
+$is_edit_mode = $id !== null;
 $show_success = !empty($_GET['success']);
-$success_act = (string) ($_GET['act'] ?? '');
-$domain = miz_domain::get($id);
-
-if ($id && empty($domain['domains'])) {
-    require SITE_HEADER;
-    echo '<div class="alert alert-danger">Domain <b>' . e($id) . '</b> không tồn tại</div>';
-    require SITE_FOOTER;
-    exit;
-}
-
-$is_edit_mode = !empty($id);
-$curr_domains = miz_domain::parse_domains($domain['domains']);
-$editing_domain = $is_edit_mode ? $domain : [];
-
-$modes = [
-    'php',
-    'static',
-    'proxy'
-];
-
-$php_defaults = '8.3';
-$php_versions = [
-    '0' => 'Tắt',
-];
-
+$success_act = $_GET['act'] ?? '';
+$modes = ['php', 'static', 'proxy'];
+$php_versions = ['0' => 'Tắt'];
 foreach (miz_php::list_fpm() as $version) {
     $php_versions[$version] = 'PHP ' . $version;
 }
 
-$editing_data = $editing_domain;
-$forms = array_replace(miz_domain::config_tpl(), $domain, $_POST);
-$forms['domains'] = preg_replace('/\s+/', ' ', $forms['domains']);
-$forms['mode_php'] = $forms['mode_php'] ?: $php_defaults;
-$forms['dir'] = trim($forms['dir'], '/');
-$forms['dir_run'] = trim($forms['dir_run'], '/');
+$conf_path = null;
+if ($is_edit_mode) {
+    $stmt = $DB->prepare('SELECT `domains`, `status`, `mode`, `data` FROM `domains` WHERE `id` = ?');
+    $stmt->execute([$id]);
+    $site = $stmt->fetch();
+    $stmt->closeCursor();
+    if (!$site) {
+        require SITE_HEADER;
+        echo '<div class="alert alert-danger">Domain không tồn tại.</div>';
+        require SITE_FOOTER;
+        exit;
+    }
+
+    $forms = json_decode($site['data'], true);
+    $forms['domains'] = trim($site['domains'], "\n");
+    $forms['status'] = $site['status'];
+    $forms['mode'] = $site['mode'];
+    $old_key = miz_domain::parse_id($site['domains']);
+    $conf_path = "/miz-data/domains/$old_key/tmp";
+} else {
+    $forms = miz_domain::config_tpl();
+}
 
 $errors = [];
-$success = [];
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $domain_names = miz_domain::parse_domains($forms['domains']);
-    if (empty($domain_names)) {
-        $errors[] = 'Vui lòng nhập ít nhất một domain.';
-    }
-
-    if (!preg_match('/^[a-zA-Z0-9.* -]+$/', $forms['domains'])) {
-        $errors[] = 'Domain chứa ký tự không hợp lệ.';
-    }
-
-    if (empty($errors)) {
-        $all_domain_names = miz_domain::get_list();
-        $all_domain_dup = [];
-
-        // loại domain đã có của id hiện tại
-        if ($is_edit_mode) {
-            $all_domain_names = array_diff($all_domain_names, $curr_domains);
-        }
-
-        foreach ($domain_names as $domain_one) {
-            foreach ($all_domain_names as $domain_two) {
-                if (strtolower($domain_one) == strtolower($domain_two)) {
-                    $all_domain_dup[] = $domain_one;
-                }
-            }
-        }
-
-        if (!empty($all_domain_dup)) {
-            $errors[] = 'Các domain đã tồn tại: ' . implode(', ', $all_domain_dup);
-        }
-    }
-
-    if (empty($errors)) {
-        $target_id = miz_domain::parse_id($forms['domains']);
-
-        if (empty($target_id)) {
-            $errors[] = 'Không xác định được domain chính.';
+    foreach (array_intersect_key($_POST, $forms) as $key => $value) {
+        if (!is_string($value)) {
+            $errors[] = "Giá trị không hợp lệ ($key).";
         } else {
-            miz_domain::save($target_id, $forms);
-            if ($is_edit_mode && $target_id !== $id) {
-                miz_domain::unset($id);
+            $forms[$key] = trim($value);
+        }
+    }
+
+    if ($forms['mode'] === 'php' && !isset($php_versions[$forms['mode_php']])) {
+        $errors[] = 'Phiên bản PHP-FPM đã chọn chưa được cài đặt.';
+    }
+
+    if (!$errors) {
+        $saved = false;
+        $DB->exec('BEGIN IMMEDIATE');
+        try {
+            $result = miz_domain::save($forms, $id);
+            if (is_int($result)) {
+                $id = $result;
+                $saved = true;
+            } else {
+                $errors[] = $result;
             }
-            header('Location: domain-edit.php?id=' . urlencode($target_id) . '&success=1&act=' . ($is_edit_mode ? 'edit' : 'add'));
+        } catch (PDOException $e) {
+            $errors[] = 'Không lưu được domain.';
+        } finally {
+            $DB->exec($saved ? 'COMMIT' : 'ROLLBACK');
+        }
+
+        if ($saved) {
+            if ($is_edit_mode && $old_key !== miz_domain::parse_id(strtolower($forms['domains']))) {
+                miz_domain::clear_preview($old_key);
+            }
+            header('Location: domain-edit.php?id=' . $id . '&success=1&act=' . ($is_edit_mode ? 'edit' : 'add'));
             exit;
         }
     }
 }
 
 $site_title = $is_edit_mode ? 'Cập nhật domain' : 'Thêm domain';
-$current_storage_id = $id !== '' ? $id : miz_domain::parse_id((string) ($forms['domains'] ?? ''));
-$conf_path = '/miz-data/domains/' . $current_storage_id . '/tmp';
 
 require SITE_HEADER;
 
@@ -163,10 +140,13 @@ require SITE_HEADER;
 
     <div class="miz_mode miz_mode_php">
         <div class="mb-3">
-            <label class="form-label" for="php">PHP</label>
+            <label class="form-label" for="mode_php">PHP</label>
             <select id="mode_php" name="mode_php" class="form-select">
+                <?php if (!isset($php_versions[$forms['mode_php']])) { ?>
+                <option value="<?= e($forms['mode_php']) ?>" selected>PHP <?= e($forms['mode_php']) ?> (chưa cài đặt)</option>
+                <?php } ?>
                 <?php foreach ($php_versions as $php_value => $php_label) { ?>
-                <option value="<?= e($php_value) ?>" <?= $forms['mode_php'] === $php_value ? 'selected' : '' ?>>
+                <option value="<?= e($php_value) ?>" <?= $forms['mode_php'] === (string) $php_value ? 'selected' : '' ?>>
                     <?= e($php_label) ?>
                 </option>
                 <?php } ?>
@@ -242,14 +222,14 @@ require SITE_HEADER;
                 <textarea class="form-control font-monospace" name="mode_haproxy_tpl" rows="14" style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_haproxy_tpl']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e(@file_get_contents("$conf_path/haproxy.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/haproxy.conf")) ?></pre>
             </div>
 
             <div class="tab-pane fade" id="apache-pane" role="tabpanel" aria-labelledby="apache-tab" tabindex="0">
                 <textarea class="form-control font-monospace" name="mode_apache_tpl" rows="14" style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_apache_tpl']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e(@file_get_contents("$conf_path/apache.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/apache.conf")) ?></pre>
             </div>
 
             <div class="tab-pane fade" id="php-fpm-pane" role="tabpanel" aria-labelledby="php-fpm-tab" tabindex="0">
@@ -269,7 +249,7 @@ require SITE_HEADER;
                 <textarea class="form-control font-monospace" name="mode_php_fpm_ini" rows="14" placeholder="php_value[ini_key] = value..." style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_php_fpm_ini']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e(@file_get_contents("$conf_path/php-fpm-pool.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/php-fpm-pool.conf")) ?></pre>
             </div>
         </div>
     </div>

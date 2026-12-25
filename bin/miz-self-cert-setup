@@ -6,14 +6,14 @@ declare(strict_types=1);
 const CERT_LIVE_TIME = 10;
 const CERT_RENEW_AFTER = 8;
 
-function build_cert(string $domain_root, string $pem_file): void
+function build_cert(string $domain_root, string $pem_file): ?string
 {
     $san_entries = ['DNS:' . $domain_root];
     $san_entries[] = 'DNS:*.' . $domain_root;
 
     $cnf_file = tempnam(sys_get_temp_dir(), 'miz_');
     if ($cnf_file === false) {
-        throw new Exception("Khong tao duoc file config tam");
+        return "Khong tao duoc file config tam";
     }
 
     $openssl_last_error = static function (string $fallback): string {
@@ -42,7 +42,7 @@ function build_cert(string $domain_root, string $pem_file): void
             . 'subjectAltName = ' . implode(',', $san_entries) . "\n";
 
         if (file_put_contents($cnf_file, $openssl_config) === false) {
-            throw new Exception("Khong ghi duoc openssl config");
+            return "Khong ghi duoc openssl config";
         }
 
         $private_key = openssl_pkey_new([
@@ -50,7 +50,7 @@ function build_cert(string $domain_root, string $pem_file): void
             'private_key_type' => OPENSSL_KEYTYPE_RSA,
         ]);
         if ($private_key === false) {
-            throw new Exception($openssl_last_error('Khong tao duoc private key'));
+            return $openssl_last_error('Khong tao duoc private key');
         }
 
         $csr = openssl_csr_new(['commonName' => $domain_root], $private_key, [
@@ -59,7 +59,7 @@ function build_cert(string $domain_root, string $pem_file): void
             'req_extensions' => 'v3_req',
         ]);
         if ($csr === false) {
-            throw new Exception($openssl_last_error('Khong tao duoc CSR'));
+            return $openssl_last_error('Khong tao duoc CSR');
         }
 
         $x509 = openssl_csr_sign($csr, null, $private_key, CERT_LIVE_TIME * 365, [
@@ -68,21 +68,21 @@ function build_cert(string $domain_root, string $pem_file): void
             'x509_extensions' => 'v3_req',
         ]);
         if ($x509 === false) {
-            throw new Exception($openssl_last_error('Khong tao duoc self cert'));
+            return $openssl_last_error('Khong tao duoc self cert');
         }
 
         $cert_pem = '';
         if (!openssl_x509_export($x509, $cert_pem)) {
-            throw new Exception($openssl_last_error('Khong export duoc cert'));
+            return $openssl_last_error('Khong export duoc cert');
         }
 
         $key_pem = '';
         if (!openssl_pkey_export($private_key, $key_pem, null, ['config' => $cnf_file])) {
-            throw new Exception($openssl_last_error('Khong export duoc private key'));
+            return $openssl_last_error('Khong export duoc private key');
         }
 
         if (file_put_contents($pem_file, $cert_pem . $key_pem) === false) {
-            throw new Exception("Khong ghi duoc file cert: {$pem_file}");
+            return "Khong ghi duoc file cert: {$pem_file}";
         }
 
         chmod($pem_file, 0640);
@@ -91,62 +91,67 @@ function build_cert(string $domain_root, string $pem_file): void
             @unlink($cnf_file);
         }
     }
+    return null;
 }
 
-try {
-    if (count($argv) !== 2) {
-        throw new Exception('missing arg');
+if (count($argv) !== 2) {
+    fwrite(STDERR, "ERROR: missing arg\n");
+    exit(1);
+}
+
+$raw_domain = trim(strtolower((string) ($argv[1] ?? '')));
+$domain_root = str_starts_with($raw_domain, '*.') ? substr($raw_domain, 2) : $raw_domain;
+
+if ($domain_root === '' || str_contains($domain_root, '*')) {
+    fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+    exit(1);
+}
+
+if (filter_var($domain_root, FILTER_VALIDATE_IP) !== false) {
+    fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+    exit(1);
+}
+
+$is_valid_domain = filter_var($domain_root, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
+if (!$is_valid_domain) {
+    $is_fallback_label = preg_match('/^(?!-)[a-z0-9-]+(?<!-)$/', $domain_root) === 1;
+    if (!$is_fallback_label) {
+        fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+        exit(1);
     }
 
-    $raw_domain = trim(strtolower((string) ($argv[1] ?? '')));
-    $domain_root = str_starts_with($raw_domain, '*.') ? substr($raw_domain, 2) : $raw_domain;
+}
 
-    if ($domain_root === '' || str_contains($domain_root, '*')) {
-        throw new Exception('domain không hợp lệ');
-    }
+$cert_dir = '/miz-data/certs-self';
+if (!is_dir($cert_dir) && !mkdir($cert_dir, 0755, true) && !is_dir($cert_dir)) {
+    fwrite(STDERR, "ERROR: Khong tao duoc thu muc cert: {$cert_dir}\n");
+    exit(1);
+}
 
-    if (filter_var($domain_root, FILTER_VALIDATE_IP) !== false) {
-        throw new Exception('domain không hợp lệ');
-    }
+$cert_file = $cert_dir . '/' . $domain_root . '.pem';
+$renew = true;
 
-    $is_valid_domain = filter_var($domain_root, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
-    if (!$is_valid_domain) {
-        $is_fallback_label = preg_match('/^(?!-)[a-z0-9-]+(?<!-)$/', $domain_root) === 1;
-        if (!$is_fallback_label) {
-            throw new Exception('domain không hợp lệ');
-        }
-
-    }
-
-    $cert_dir = '/miz-data/certs-self';
-    if (!is_dir($cert_dir) && !mkdir($cert_dir, 0755, true) && !is_dir($cert_dir)) {
-        throw new Exception("Khong tao duoc thu muc cert: {$cert_dir}");
-    }
-
-    $cert_file = $cert_dir . '/' . $domain_root . '.pem';
-    $renew = true;
-
-    if (is_file($cert_file)) {
-        $pem_content = file_get_contents($cert_file);
-        if ($pem_content !== false && trim($pem_content) !== '') {
-            $cert_info = @openssl_x509_parse($pem_content);
-            if (is_array($cert_info)) {
-                $valid_from = $cert_info['validFrom_time_t'] ?? null;
-                if (is_int($valid_from) && $valid_from > 0) {
-                    $renew_after_seconds = CERT_RENEW_AFTER * 365 * 24 * 60 * 60;
-                    $renew = (time() - $valid_from) >= $renew_after_seconds;
-                }
+if (is_file($cert_file)) {
+    $pem_content = file_get_contents($cert_file);
+    if ($pem_content !== false && trim($pem_content) !== '') {
+        $cert_info = @openssl_x509_parse($pem_content);
+        if (is_array($cert_info)) {
+            $valid_from = $cert_info['validFrom_time_t'] ?? null;
+            if (is_int($valid_from) && $valid_from > 0) {
+                $renew_after_seconds = CERT_RENEW_AFTER * 365 * 24 * 60 * 60;
+                $renew = (time() - $valid_from) >= $renew_after_seconds;
             }
         }
     }
+}
 
-    if (!$renew) {
-        exit(0);
-    }
-
-    build_cert($domain_root, $cert_file);
+if (!$renew) {
     exit(0);
-} catch (Throwable $e) {
-    fwrite(STDERR, 'ERROR: ' . $e->getMessage() . "\n");
+}
+
+$error = build_cert($domain_root, $cert_file);
+if ($error !== null) {
+    fwrite(STDERR, "ERROR: " . $error . "\n");
     exit(1);
 }
+exit(0);

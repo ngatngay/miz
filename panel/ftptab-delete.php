@@ -3,31 +3,24 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-$user = (string) ($_GET['user'] ?? $_POST['user'] ?? '');
-$items = miz_ftp::get_all();
-$item = $user !== '' ? ($items[$user] ?? null) : null;
+$id = panel_item_id();
+$stmt = $DB->prepare('SELECT `user`, `path` FROM `ftps` WHERE `id` = ?');
+$stmt->execute([$id]);
+$item = $stmt->fetch();
+$stmt->closeCursor();
 $errors = [];
 $deleted = false;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && is_array($item)) {
-    try {
-        unset($items[$user]);
-        miz_ftp::save_all($items);
-        $deleted = true;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
+    $DB->prepare('DELETE FROM `ftps` WHERE `id` = ?')->execute([$id]);
+    $deleted = true;
 
-        [$ok, $output] = miz_ftp::apply($items);
-
-        if (!$ok) {
-            throw new RuntimeException($output !== '' ? $output : 'Áp dụng cấu hình thất bại.');
-        }
-
+    [$ok, $output] = miz_ftp::apply();
+    if ($ok) {
         header('Location: /ftptab.php?done=delete');
         exit;
-    } catch (Throwable $e) {
-        $errors[] = $e->getMessage();
-        $items = miz_ftp::get_all();
-        $item = $items[$user] ?? null;
     }
+    $errors[] = $output;
 }
 
 $site_title = 'Xóa tài khoản FTP';
@@ -44,7 +37,7 @@ require SITE_HEADER;
 </div>
 <?php } ?>
 
-<?php if ($deleted && !is_array($item)) { ?>
+<?php if ($deleted) { ?>
 <div class="alert alert-warning">Tài khoản đã bị xóa khỏi danh sách cấu hình nhưng cấu hình hệ thống chưa áp dụng thành công.</div>
 <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Quay lại danh sách</a>
 <?php } elseif (!is_array($item)) { ?>
@@ -53,14 +46,14 @@ require SITE_HEADER;
 <?php } else { ?>
 <div class="card shadow-sm mb-3 small">
     <div class="card-body">
-        <div class="mb-2"><span class="text-body-secondary">user:</span> <?= e($user) ?></div>
+        <div class="mb-2"><span class="text-body-secondary">user:</span> <?= e($item['user']) ?></div>
         <div class="mb-2"><span class="text-body-secondary">path:</span> <span class="font-monospace">/home/www/<?= e($item['path']) ?></span></div>
         <div class="text-body-secondary">Xóa tài khoản sẽ không xóa dữ liệu trên đĩa.</div>
     </div>
 </div>
 
 <form method="post" class="d-flex gap-2">
-    <input type="hidden" name="user" value="<?= e($user) ?>">
+    <input type="hidden" name="id" value="<?= $id ?>">
     <button type="submit" class="btn btn-danger btn-sm">Xóa tài khoản FTP</button>
     <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Hủy</a>
 </form>

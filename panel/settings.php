@@ -5,22 +5,20 @@ require __DIR__ . '/system/init.php';
 
 $site_title = 'settings';
 
-foreach ($_POST as $k => $v) {
-    $_POST[$k] = is_string($v) ? trim($v) : $v;
-    
-    if (empty($_POST[$k])) {
-        unset($_POST[$k]);
+$error = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $seconds = filter_var($_POST['http_keepalive'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($seconds === false) {
+        $error = 'Keepalive phải là số nguyên không âm (giây).';
+    } else {
+        $DB->prepare(
+            "INSERT INTO `settings` (`key`, `value`) VALUES ('http_keepalive', ?)
+             ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`"
+        )->execute([$seconds]);
     }
 }
 
-$settings = array_replace(
-    miz_setting::get_all(),
-    $_POST
-);
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    miz_setting::save($settings);
-}
+$http_keepalive = setting_get_keepalive();
 
 require SITE_HEADER;
 
@@ -28,7 +26,9 @@ require SITE_HEADER;
 
 <h1 class="h4 mb-3">Settings</h1>
 
-<?php if ($_SERVER['REQUEST_METHOD'] === 'POST') { ?>
+<?php if ($error !== null) { ?>
+<div class="alert alert-danger"><?= e($error) ?></div>
+<?php } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') { ?>
 <div class="alert alert-success">
     Lưu thành công!
 </div>
@@ -37,7 +37,7 @@ require SITE_HEADER;
 <form method="post">
     <div class="mb-3">
         <label class="form-label">http_keepalive</label>
-        <input class="form-control" type="number" name="http_keepalive" value="<?= e($settings['http_keepalive']) ?>">
+        <input class="form-control" type="number" min="0" required name="http_keepalive" value="<?= $http_keepalive ?>">
     </div>
 
     <div class="d-flex gap-2">

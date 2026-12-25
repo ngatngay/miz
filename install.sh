@@ -26,10 +26,6 @@ mkdir -p /miz-data/app
 mkdir -p /miz-data/domains
 install -d -m 700 -o root -g root /miz-data/acme
 
-if [ ! -e /miz-data/settings.json ] && [ ! -d /miz-data/settings ]; then
-    printf '{}\n' > /miz-data/settings.json
-fi
-
 mkdir -p /var/log/apache2-stats
 
 # <<

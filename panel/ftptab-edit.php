@@ -3,14 +3,12 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-function ftptab_fields(array $item, string $user = '', bool $is_edit = false): void
+function ftptab_fields(array $item, bool $is_edit): void
 {
-    $item = array_replace(miz_ftp::config_tpl(), $item);
-
     echo '<div class="row g-2 mb-2">';
     echo '<div class="col-md-4">';
     echo '<label class="form-label">user</label>';
-    echo '<input class="form-control form-control-sm" type="text" name="user" value="' . e($user) . '" placeholder="site1" required>';
+    echo '<input class="form-control form-control-sm" type="text" name="user" value="' . e($item['user']) . '" placeholder="site1" required>';
     echo '</div>';
     echo '<div class="col-md-8">';
     echo '<label class="form-label">password</label>';
@@ -27,113 +25,78 @@ function ftptab_fields(array $item, string $user = '', bool $is_edit = false): v
     echo '</div>';
 }
 
-$old_user = $_SERVER['REQUEST_METHOD'] === 'POST'
-    ? (string) ($_POST['old_user'] ?? $_GET['user'] ?? '')
-    : (string) ($_GET['user'] ?? '');
-$is_edit = $old_user !== '';
-$items = miz_ftp::get_all();
-$item = $is_edit ? ($items[$old_user] ?? null) : [];
+$id = panel_item_id();
 $errors = [];
-$form_data = is_array($item) ? array_replace(miz_ftp::config_tpl(), $item) : miz_ftp::config_tpl();
-$form_user = $is_edit ? $old_user : '';
-
-if ($is_edit && !is_array($item)) {
-    $errors[] = 'Tài khoản FTP không tồn tại.';
+$item = ['user' => '', 'path' => ''];
+if ($id !== null) {
+    $stmt = $DB->prepare('SELECT `user`, `path` FROM `ftps` WHERE `id` = ?');
+    $stmt->execute([$id]);
+    $item = $stmt->fetch();
+    $stmt->closeCursor();
+    if (!$item) {
+        $errors[] = 'Tài khoản FTP không tồn tại.';
+    }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $user = '';
-    $password = (string) ($_POST['password'] ?? '');
-    $path = '';
-    $saved = false;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
+    if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
+        $errors[] = 'Dữ liệu FTP không hợp lệ.';
+    } else {
+        $item['user'] = miz_ftp::sanitize_user($_POST['user'] ?? '');
+        $path = miz_ftp::normalize_path($_POST['path'] ?? '');
+        $password = $_POST['password'] ?? '';
 
-    try {
-        if ($is_edit && !array_key_exists($old_user, $items)) {
-            throw new RuntimeException('Tài khoản FTP không tồn tại.');
-        }
-
-        $user = miz_ftp::sanitize_user((string) ($_POST['user'] ?? ''));
-        $form_user = $user;
-        $path = (string) ($_POST['path'] ?? '');
-        $form_data = ['password' => '', 'path' => $path];
-        $path = miz_ftp::normalize_path($path);
-        $form_data['path'] = $path;
-
-        if (
-            $user === ''
-            || $user === '.'
-            || $user === '..'
-            || !preg_match('/^[A-Za-z0-9._-]+$/', $user)
-            || !preg_match('/[A-Za-z0-9]/', $user)
-        ) {
-            throw new RuntimeException('User không hợp lệ.');
-        }
-
-        if ($is_edit) {
-            if ($user !== $old_user && isset($items[$user])) {
-                throw new RuntimeException('User đã tồn tại.');
-            }
-
-            if ($password === '') {
-                $password = (string) $items[$old_user]['password'];
-            }
+        if ($path === null) {
+            $errors[] = 'Path không hợp lệ.';
         } else {
-            if (isset($items[$user])) {
-                throw new RuntimeException('User đã tồn tại.');
+            $item['path'] = $path;
+        }
+
+        $error = miz_ftp::validate($item['user'], $password, $id !== null);
+        if ($error !== null) {
+            $errors[] = $error;
+        }
+    }
+
+    if (!$errors) {
+        try {
+            $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
+            $stmt->execute(['id' => $id, 'user' => $item['user']]);
+            if ($stmt->fetchColumn() !== false) {
+                $errors[] = 'User đã tồn tại.';
+            } else {
+                $action = $id === null ? 'add' : 'edit';
+                if ($id === null) {
+                    $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
+                        ->execute([$item['user'], $item['path'], $password]);
+                    $id = (int) $DB->lastInsertId();
+                } else {
+                    $stmt = $DB->prepare(
+                        "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
+                         WHERE `id` = ?"
+                    );
+                    $stmt->execute([$item['user'], $item['path'], $password, $id]);
+                    if (!$stmt->rowCount()) {
+                        $errors[] = 'Tài khoản FTP không còn tồn tại.';
+                    }
+                }
+
+                if (!$errors) {
+                    [$ok, $output] = miz_ftp::apply();
+                    if ($ok) {
+                        header('Location: /ftptab.php?done=' . $action);
+                        exit;
+                    }
+                    $errors[] = 'Đã lưu trong SQLite. Không áp dụng được cấu hình FTP. ' . $output;
+                }
             }
-
-            if ($password === '') {
-                throw new RuntimeException('Password không hợp lệ.');
-            }
-        }
-
-        if (preg_match('/[\x00\r\n]/', $password)) {
-            throw new RuntimeException('Password không hợp lệ.');
-        }
-
-        if ($is_edit) {
-            unset($items[$old_user]);
-        }
-
-        $items[$user] = [
-            'password' => $password,
-            'path' => $path,
-        ];
-
-        $done_action = $is_edit ? 'edit' : 'add';
-        miz_ftp::save_all($items);
-        $saved = true;
-
-        // Nếu apply lỗi sau khi JSON đã lưu, giữ form ở chế độ sửa để có thể thử lại.
-        $old_user = $user;
-        $is_edit = true;
-        $form_data = $items[$user];
-
-        [$ok, $output] = miz_ftp::apply($items);
-
-        if (!$ok) {
-            throw new RuntimeException($output !== '' ? $output : 'Áp dụng cấu hình thất bại.');
-        }
-
-        header('Location: /ftptab.php?done=' . $done_action);
-        exit;
-    } catch (Throwable $e) {
-        $errors[] = $e->getMessage();
-        $items = miz_ftp::get_all();
-
-        if ($user !== '') {
-            $form_user = $user;
-            $form_data = ['password' => '', 'path' => $path];
-
-            if ($saved && isset($items[$user])) {
-                $old_user = $user;
-                $is_edit = true;
-                $form_data = $items[$user];
-            }
+        } catch (PDOException $e) {
+            $errors[] = ($e->errorInfo[1] ?? null) === 19 ? 'User đã tồn tại.' : 'Không lưu được tài khoản FTP.';
         }
     }
 }
 
+$is_edit = $id !== null;
 $site_title = $is_edit ? 'Sửa tài khoản FTP' : 'Thêm tài khoản FTP';
 require SITE_HEADER;
 ?>
@@ -148,15 +111,15 @@ require SITE_HEADER;
 </div>
 <?php } ?>
 
-<?php if (!$is_edit || is_array($item) || isset($items[$old_user])) { ?>
+<?php if ($item) { ?>
 <form method="post">
     <?php if ($is_edit) { ?>
-    <input type="hidden" name="old_user" value="<?= e($old_user) ?>">
+    <input type="hidden" name="id" value="<?= $id ?>">
     <?php } ?>
 
     <div class="card shadow-sm mb-3 small">
         <div class="card-body">
-            <?php ftptab_fields($form_data, $form_user, $is_edit); ?>
+            <?php ftptab_fields($item, $is_edit); ?>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm"><?= $is_edit ? 'Lưu' : 'Thêm' ?></button>
                 <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Hủy</a>

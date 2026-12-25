@@ -5,8 +5,6 @@ require __DIR__ . '/system/init.php';
 
 function crontab_form_fields(array $item): void
 {
-    $item = array_replace(miz_cron::config_tpl(), $item);
-
     echo '<div class="row g-2 mb-2">';
     echo '<div class="col-md-3">';
     echo '<label class="form-label">user</label>';
@@ -29,48 +27,58 @@ function crontab_form_fields(array $item): void
     echo '</div>';
 }
 
-$id = (string) ($_GET['id'] ?? '');
-$is_edit = $id !== '';
-$items = miz_cron::get_all();
-$item = $is_edit ? ($items[$id] ?? null) : [];
+$id = panel_item_id();
 $errors = [];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id = (string) ($_GET['id'] ?? $_POST['id'] ?? '');
-    $is_edit = $id !== '';
-    $items = miz_cron::get_all();
-    $item = $is_edit ? ($items[$id] ?? null) : [];
-
-    if ($is_edit && !array_key_exists($id, $items)) {
+$item = miz_cron::config_tpl();
+if ($id !== null) {
+    $stmt = $DB->prepare('SELECT `user`, `expression`, `cmd`, `desc` FROM `crons` WHERE `id` = ?');
+    $stmt->execute([$id]);
+    $item = $stmt->fetch();
+    $stmt->closeCursor();
+    if (!$item) {
         $errors[] = 'Cron không tồn tại.';
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
+    $data = array_intersect_key($_POST, $item) + $item;
+    $error = miz_cron::validate($data);
+    if ($error !== null) {
+        $errors[] = $error;
     } else {
-        $data = array_replace(miz_cron::config_tpl(), $_POST);
-        unset($data['action'], $data['id']);
+        try {
+            $action = $id === null ? 'add' : 'edit';
+            if ($id === null) {
+                $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
+                        VALUES (:user, :expression, :cmd, :desc)';
+            } else {
+                $sql = 'UPDATE `crons` SET `user` = :user, `expression` = :expression,
+                            `cmd` = :cmd, `desc` = :desc WHERE `id` = :id';
+                $data['id'] = $id;
+            }
 
-        if ($is_edit) {
-            miz_cron::update($id, $data);
-        } else {
-            miz_cron::add($data);
+            $stmt = $DB->prepare($sql);
+            $stmt->execute($data);
+            if (!$stmt->rowCount()) {
+                $errors[] = 'Cron không còn tồn tại.';
+            } else {
+                $id ??= (int) $DB->lastInsertId();
+                $error = miz_cron::deploy();
+                if ($error === null) {
+                    header('Location: /crontab.php?done=' . $action);
+                    exit;
+                }
+                $errors[] = 'Đã lưu cron trong SQLite. ' . $error;
+            }
+        } catch (PDOException $e) {
+            $errors[] = 'Không lưu hoặc áp dụng được cron.';
         }
-
-        header('Location: /crontab.php?done=' . ($is_edit ? 'edit' : 'add'));
-        exit;
     }
+
+    $item = array_replace($item, array_filter($data, 'is_string'));
 }
 
-if ($is_edit && !array_key_exists($id, $items)) {
-    $item = null;
-    if (!$errors) {
-        $errors[] = 'Cron không tồn tại.';
-    }
-}
-
-if (is_array($item)) {
-    $form_data = array_replace(miz_cron::config_tpl(), $item, $_POST);
-} else {
-    $form_data = array_replace(miz_cron::config_tpl(), $_POST);
-}
-
+$is_edit = $id !== null;
 $site_title = $is_edit ? 'Sửa cron' : 'Thêm cron';
 require SITE_HEADER;
 ?>
@@ -85,7 +93,7 @@ require SITE_HEADER;
 </div>
 <?php } ?>
 
-<?php if (!$is_edit || is_array($item)) { ?>
+<?php if ($item) { ?>
 <form method="post">
     <?php if ($is_edit) { ?>
     <input type="hidden" name="id" value="<?= e($id) ?>">
@@ -93,7 +101,7 @@ require SITE_HEADER;
 
     <div class="card shadow-sm mb-3 small">
         <div class="card-body">
-            <?php crontab_form_fields($form_data); ?>
+            <?php crontab_form_fields($item); ?>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm"><?= $is_edit ? 'Lưu' : 'Thêm' ?></button>
                 <a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Hủy</a>

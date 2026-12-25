@@ -14,16 +14,17 @@ $pending = [];
 
 while (true) {
     $active = [];
-    foreach (miz_domain::get_all() as $site) {
-        if ($site['status'] !== 'on' || $site['ssl_mode'] !== 'auto') {
-            continue;
-        }
+    $groups = $DB->query(
+        "SELECT `domains` FROM `domains`
+         WHERE `status` = 'on' AND json_extract(`data`, '$.ssl_mode') = 'auto'"
+    )->fetchAll(PDO::FETCH_COLUMN);
 
-        foreach (miz_domain::parse_domains($site['domains']) as $domain) {
-            if (str_starts_with($domain, '*.') || !filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+    foreach ($groups as $group) {
+        foreach (explode("\n", trim($group, "\n")) as $domain) {
+            if (str_starts_with($domain, '*.')) {
                 continue;
             }
-            $active[strtolower($domain)] = true;
+            $active[$domain] = true;
         }
     }
 
@@ -51,10 +52,9 @@ while (true) {
 
     $previous = [];
     foreach ($pending as $domain => $_) {
-        try {
-            miz_cert::commit($domain, $previous);
-        } catch (RuntimeException $e) {
-            error_log($e->getMessage());
+        $error = miz_cert::commit($domain, $previous);
+        if ($error !== null) {
+            error_log($error);
             $next[$domain] = time() + 3600;
         }
     }
@@ -62,7 +62,7 @@ while (true) {
     if (miz_cert::sync($active, $previous)) {
         $pending = [];
     } else {
-        error_log('HAProxy reload failed, restored previous certificates.');
+        error_log('HAProxy reload failed, rollback attempted.');
     }
 
     if (time() - START_TIME >= 86400) {

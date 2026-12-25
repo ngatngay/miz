@@ -13,10 +13,6 @@ $rows = $DB->query(
 
 foreach ($rows as $row) {
     $domain = json_decode($row['data'], true);
-    if (!is_array($domain)) {
-        fwrite(STDERR, "JSON domain không hợp lệ: {$row['domains']}\n");
-        exit(1);
-    }
     $domain['mode'] = $row['mode'];
     $domain['domains_arr'] = explode("\n", trim($row['domains'], "\n"));
     $domain['domain'] = $domain['domains_arr'][0];
@@ -30,17 +26,12 @@ foreach ($rows as $row) {
         exit(1);
     }
 
-    $domain['dir'] = trim($domain['dir']);
-    $domain['dir'] = trim($domain['dir'], '/');
-
-    if (empty($domain['dir'])) {
+    if ($domain['dir'] === '') {
         $domain['dir'] = '/var/www/html';
     } else {
         $domain['dir'] = '/home/www/' . $domain['dir'];
     }
     
-    $domain['dir_run'] = trim($domain['dir_run']);
-    $domain['dir_run'] = trim($domain['dir_run'], '/');
     $domain['dir_run'] = $domain['dir'] . '/' . $domain['dir_run'];
 
     $domain['apache_xsendfile_dir'] = $domain['dir'];
@@ -74,38 +65,21 @@ if (true) {
         $php_tpl = miz::gen_tpl('php-fpm-pool.conf', $domain);
         file_put_contents($php_conf, $php_tpl);
 
-        $custom_php_fpm_ini = $domain['mode_php_fpm_ini'];
-        $custom_php_fpm_ini_lines = [];
-
-        if ($custom_php_fpm_ini !== '') {
-            foreach (preg_split('/\R/', $custom_php_fpm_ini) as $line) {
-                $line = trim($line);
-                if ($line === '') {
-                    continue;
-                }
-
-                if (str_starts_with($line, 'php_value') || str_starts_with($line, 'php_admin_value')) {
-                    $custom_php_fpm_ini_lines[] = $line;
-                }
-            }
-        }
-
-        $custom_php_fpm_ini_filtered = implode("\n", $custom_php_fpm_ini_lines);
         $php_runtime_conf = $php_tpl;
 
-        $custom_max_process = trim($domain['mode_php_fpm_max_process']);
+        $custom_max_process = $domain['mode_php_fpm_max_process'];
         if ($custom_max_process !== '') {
             $php_runtime_conf = preg_replace('/^pm\.max_children\s*=\s*.*$/m', 'pm.max_children = ' . $custom_max_process, $php_runtime_conf);
 	        $php_runtime_conf = preg_replace('/^listen\.backlog\s*=\s*.*$/m', 'listen.backlog = ' . ($custom_max_process * 3), $php_runtime_conf);
         }
 
-        $custom_open_basedir = trim($domain['mode_php_fpm_ini_open_basedir']);
+        $custom_open_basedir = $domain['mode_php_fpm_ini_open_basedir'];
         if ($custom_open_basedir !== '') {
             $php_runtime_conf = preg_replace('/^php_admin_value\[open_basedir\]\s*=\s*.*$/m', 'php_admin_value[open_basedir] = ' . $custom_open_basedir, $php_runtime_conf);
         }
 
-        if ($custom_php_fpm_ini_filtered !== '') {
-            $php_runtime_conf .= "\n\n" . $custom_php_fpm_ini_filtered;
+        if ($domain['mode_php_fpm_ini'] !== '') {
+            $php_runtime_conf .= "\n\n" . $domain['mode_php_fpm_ini'];
         }
 
         file_put_contents('/etc/php/' . $domain['mode_php'] . '/fpm/pool.d/9-' . $domain_id . '.conf', $php_runtime_conf);   

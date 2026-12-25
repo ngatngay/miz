@@ -21,10 +21,10 @@ while (true) {
 
     foreach ($groups as $group) {
         foreach (explode("\n", trim($group, "\n")) as $domain) {
-            if (str_starts_with($domain, '*.') || !filter_var($domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+            if (str_starts_with($domain, '*.')) {
                 continue;
             }
-            $active[strtolower($domain)] = true;
+            $active[$domain] = true;
         }
     }
 

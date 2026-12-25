@@ -27,12 +27,6 @@ if ($is_edit_mode) {
     }
 
     $forms = json_decode($site['data'], true);
-    if (!is_array($forms)) {
-        require SITE_HEADER;
-        echo '<div class="alert alert-danger">JSON domain không hợp lệ.</div>';
-        require SITE_FOOTER;
-        exit;
-    }
     $forms['domains'] = trim($site['domains'], "\n");
     $forms['status'] = $site['status'];
     $forms['mode'] = $site['mode'];

@@ -20,11 +20,7 @@ if ($domain) {
     $data = json_decode($domain['data'], true);
     unset($domain['data']);
     $domain['domains'] = trim($domain['domains']);
-    if (is_array($data)) {
-        $domain += $data;
-    } else {
-        $domain['data_error'] = 'JSON domain không hợp lệ.';
-    }
+    $domain += $data;
 }
 
 $site_title = 'xoá domain';

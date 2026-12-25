@@ -35,6 +35,15 @@ class miz_domain
     {
         global $DB;
 
+        $fields = self::config_tpl();
+        $data = array_intersect_key($data, $fields);
+        foreach ($fields as $key => $_) {
+            if (!is_string($data[$key] ?? null)) {
+                return "Giá trị không hợp lệ ($key).";
+            }
+            $data[$key] = trim($data[$key]);
+        }
+
         $names = array_unique(preg_split('/\s+/', strtolower($data['domains']), -1, PREG_SPLIT_NO_EMPTY));
         if (!$names) {
             return 'Vui lòng nhập ít nhất một domain.';
@@ -71,6 +80,28 @@ class miz_domain
             || !preg_match('/^[0-9]*$/D', $data['mode_php_fpm_max_process']))) {
             return 'Phiên bản PHP hoặc số process không hợp lệ.';
         }
+        if ($data['mode_php_fpm_ini_open_basedir'] !== ''
+            && preg_match('/[\x00\r\n]/', $data['mode_php_fpm_ini_open_basedir'])
+        ) {
+            return 'Open basedir phải nằm trên một dòng.';
+        }
+
+        if ($data['mode'] === 'php' && $data['mode_php'] !== '0'
+            && $data['mode_php_fpm_max_process'] !== ''
+            && filter_var($data['mode_php_fpm_max_process'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
+        ) {
+            return 'Số process PHP-FPM phải lớn hơn 0.';
+        }
+
+        $lines = [];
+        foreach (preg_split('/\R/', $data['mode_php_fpm_ini']) as $line) {
+            $line = trim($line);
+            if (str_starts_with($line, 'php_value') || str_starts_with($line, 'php_admin_value')) {
+                $lines[] = $line;
+            }
+        }
+        $data['mode_php_fpm_ini'] = implode("\n", $lines);
+
         if ($data['mode'] === 'proxy') {
             $port = $data['mode_proxy_port'];
             if (!in_array($data['mode_proxy_scheme'], ['http', 'https'], true)

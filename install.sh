@@ -24,6 +24,7 @@ echo
 mkdir -p /miz-data
 mkdir -p /miz-data/app
 mkdir -p /miz-data/domains
+install -d -m 700 -o root -g root /miz-data/acme
 
 if [ ! -e /miz-data/settings.json ] && [ ! -d /miz-data/settings ]; then
     printf '{}\n' > /miz-data/settings.json
@@ -39,7 +40,7 @@ mkdir -p /var/log/apache2-stats
 apt-get update --yes
 apt-get install --yes --no-upgrade \
     sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs whiptail \
-    lsb-release ca-certificates curl \
+    lsb-release ca-certificates openssl curl \
     db-util \
     curl git tmux fish neovim zoxide ripgrep jq strace direnv zip unzip socat netcat-openbsd \
     python3 python3-dev python3-venv python3-pip python3-full python-is-python3 \

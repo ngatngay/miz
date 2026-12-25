@@ -46,51 +46,6 @@ foreach ($domains as $domain_id => $domain) {
 
 
 
-// ========
-// CERTS
-//
-if (true) {
-    echo "\nĐang lấy SSL...\n";
-    
-    passthru('rm -rf /var/lib/haproxy/cert/9-*');
-
-    // GET
-    foreach ($domains_runtime as $domain_id => $domain) {
-        if ($domain['ssl_mode'] == 'self_signed') {
-            continue;
-        }
-
-        foreach ($domain['domains_arr'] as $d) {
-            if (miz_certbot::has($d)) {
-                continue;
-            }
-
-            $cmd = 'certbot certonly'
-                . ' --quiet'
-                . ' --standalone'
-                . ' --http-01-port 18082'
-                . ' -d ' . escapeshellarg($d)
-                . ' --cert-name ' . escapeshellarg($d)
-                . ' --expand'
-                . ' --non-interactive'
-                . ' --keep-until-expiring'
-                . ' --register-unsafely-without-email'
-                . ' --agree-tos';
-
-            passthru($cmd, $cmd_status);
-
-            if ($cmd_status !== 0) {
-                echo "[E] Lỗi lấy SSL {$d}. Chuyển sang chế độ SELF nếu đứng sau PROXY.\n";
-            }
-        }
-    }
-    // GET END
-
-    passthru('/miz/bin/miz-commit-ssl');
-}
-
-
-
 // --- --- ---
 // --- PHP-FPM ---
 // --- --- ---

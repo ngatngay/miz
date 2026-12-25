@@ -3,8 +3,12 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-$id = panel_item_id();
-$is_edit_mode = $id !== null;
+$id = (int) ($_GET['id'] ?? 0);
+if ($id < 0 || (string) $id !== ($_GET['id'] ?? '0')) {
+    exit('ID không hợp lệ.');
+}
+
+$is_edit_mode = $id > 0;
 $show_success = !empty($_GET['success']);
 $success_act = $_GET['act'] ?? '';
 $modes = ['php', 'static', 'proxy'];

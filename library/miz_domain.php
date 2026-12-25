@@ -31,7 +31,7 @@ class miz_domain
     }
 
     // Bên gọi mở transaction trước khi kiểm tra trùng.
-    public static function save(array $data, ?int $id = null): int|string
+    public static function save(array $data, int $id = 0): int|string
     {
         global $DB;
 
@@ -135,7 +135,7 @@ class miz_domain
             return 'Không encode được dữ liệu domain.';
         }
 
-        if ($id === null) {
+        if ($id === 0) {
             $params['date_created'] = $params['date_updated'];
             $sql = 'INSERT INTO `domains` (`domains`, `status`, `mode`, `data`, `date_created`, `date_updated`)
                     VALUES (:domains, :status, :mode, :data, :date_created, :date_updated)';
@@ -151,7 +151,7 @@ class miz_domain
             return 'Domain không còn tồn tại.';
         }
 
-        return $id ?? (int) $DB->lastInsertId();
+        return $id ?: (int) $DB->lastInsertId();
     }
 
     public static function parse_id(string $domains): string

@@ -3,6 +3,11 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
+$id = (int) ($_GET['id'] ?? 0);
+if ($id < 0 || (string) $id !== ($_GET['id'] ?? '0')) {
+    exit('ID không hợp lệ.');
+}
+
 function crontab_form_fields(array $item): void
 {
     echo '<div class="row g-2 mb-2">';
@@ -27,10 +32,9 @@ function crontab_form_fields(array $item): void
     echo '</div>';
 }
 
-$id = panel_item_id();
 $errors = [];
 $item = miz_cron::config_tpl();
-if ($id !== null) {
+if ($id > 0) {
     $stmt = $DB->prepare('SELECT `user`, `expression`, `cmd`, `desc` FROM `crons` WHERE `id` = ?');
     $stmt->execute([$id]);
     $item = $stmt->fetch();
@@ -47,8 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
         $errors[] = $error;
     } else {
         try {
-            $action = $id === null ? 'add' : 'edit';
-            if ($id === null) {
+            $action = $id === 0 ? 'add' : 'edit';
+            if ($id === 0) {
                 $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
                         VALUES (:user, :expression, :cmd, :desc)';
             } else {
@@ -62,7 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             if (!$stmt->rowCount()) {
                 $errors[] = 'Cron không còn tồn tại.';
             } else {
-                $id ??= (int) $DB->lastInsertId();
+                if ($id === 0) {
+                    $id = (int) $DB->lastInsertId();
+                }
                 $error = miz_cron::deploy();
                 if ($error === null) {
                     header('Location: /crontab.php?done=' . $action);
@@ -78,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $item = array_replace($item, array_filter($data, 'is_string'));
 }
 
-$is_edit = $id !== null;
+$is_edit = $id > 0;
 $site_title = $is_edit ? 'Sửa cron' : 'Thêm cron';
 require SITE_HEADER;
 ?>

@@ -3,7 +3,11 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-$id = panel_item_id();
+$id = (int) ($_GET['id'] ?? 0);
+if ($id < 1 || (string) $id !== $_GET['id']) {
+    exit('ID không hợp lệ.');
+}
+
 $stmt = $DB->prepare('SELECT `domains`, `mode`, `status`, `data` FROM `domains` WHERE `id` = ?');
 $stmt->execute([$id]);
 $domain = $stmt->fetch();

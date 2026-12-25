@@ -3,6 +3,11 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
+$id = (int) ($_GET['id'] ?? 0);
+if ($id < 0 || (string) $id !== ($_GET['id'] ?? '0')) {
+    exit('ID không hợp lệ.');
+}
+
 function ftptab_fields(array $item, bool $is_edit): void
 {
     echo '<div class="row g-2 mb-2">';
@@ -25,10 +30,9 @@ function ftptab_fields(array $item, bool $is_edit): void
     echo '</div>';
 }
 
-$id = panel_item_id();
 $errors = [];
 $item = ['user' => '', 'path' => ''];
-if ($id !== null) {
+if ($id > 0) {
     $stmt = $DB->prepare('SELECT `user`, `path` FROM `ftps` WHERE `id` = ?');
     $stmt->execute([$id]);
     $item = $stmt->fetch();
@@ -52,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             $item['path'] = $path;
         }
 
-        $error = miz_ftp::validate($item['user'], $password, $id !== null);
+        $error = miz_ftp::validate($item['user'], $password, $id > 0);
         if ($error !== null) {
             $errors[] = $error;
         }
@@ -65,8 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             if ($stmt->fetchColumn() !== false) {
                 $errors[] = 'User đã tồn tại.';
             } else {
-                $action = $id === null ? 'add' : 'edit';
-                if ($id === null) {
+                $action = $id === 0 ? 'add' : 'edit';
+                if ($id === 0) {
                     $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
                         ->execute([$item['user'], $item['path'], $password]);
                     $id = (int) $DB->lastInsertId();
@@ -96,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     }
 }
 
-$is_edit = $id !== null;
+$is_edit = $id > 0;
 $site_title = $is_edit ? 'Sửa tài khoản FTP' : 'Thêm tài khoản FTP';
 require SITE_HEADER;
 ?>

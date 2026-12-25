@@ -8,7 +8,9 @@ defined('ACCESS') or exit('Not access');
 
 error_reporting(-1);
 
+
 // Kiểm tra user root
+
 if (php_sapi_name() === 'cli') {
     @ini_set('display_errors', 'Off');
     @ini_set('log_errors', 'On');
@@ -26,6 +28,18 @@ if (php_sapi_name() === 'cli') {
         exit("Chỉ user root mới được phép chạy.\n");
     }
 }
+
+
+// LOAD LIBRARY
+
+require __DIR__ . '/library/functions.php';
+
+foreach (glob(__DIR__ . '/library/*.class.php') as $file) {
+    require $file;
+}
+
+
+// INIT DATABASE
 
 $DB = new PDO('sqlite:/miz-data/data.db', options: [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -60,9 +74,3 @@ $DB->exec("CREATE TABLE IF NOT EXISTS `ftps` (
     `password` TEXT NOT NULL,
     `path` TEXT NOT NULL DEFAULT ''
 )");
-
-require __DIR__ . '/library/functions.php';
-
-foreach (glob(__DIR__ . '/library/*.class.php') as $file) {
-    require $file;
-}

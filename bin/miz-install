@@ -284,6 +284,45 @@ cp -f /miz/tpl/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
 
+cat > /etc/systemd/system/miz-admin-config.service <<'EOF'
+[Unit]
+Description=MIZ Admin Config
+Requires=haproxy.service apache2.service miz-admin-php-fpm.service
+After=haproxy.service apache2.service miz-admin-php-fpm.service
+
+[Service]
+Type=exec
+Environment=MIZ_SERVICE=true
+ExecStart=/usr/bin/php /miz/panel/_service-config.php
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/miz-admin-certs.service <<'EOF'
+[Unit]
+Description=MIZ Admin Certificates
+Requires=miz-admin-config.service
+After=miz-admin-config.service
+
+[Service]
+Type=exec
+Environment=MIZ_SERVICE=true
+ExecStart=/usr/bin/php /miz/panel/_service-certs.php
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable miz-admin-config.service miz-admin-certs.service
+systemctl restart miz-admin-config.service miz-admin-certs.service
+
+
 # ========
 
 

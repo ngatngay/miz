@@ -1,3 +1,13 @@
+<?php
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+umask(0077);
+$DB = new PDO('sqlite:/miz-data/data.db');
+$DB->beginTransaction();
+$DB->exec(<<<'SQL'
 -- Miz | /miz-data/data.db
 -- Each hostname in domains.domains is enclosed by LF characters.
 -- domains.data holds the remaining site settings as a JSON object.
@@ -31,3 +41,5 @@ CREATE TABLE IF NOT EXISTS `ftps` (
     `password` TEXT NOT NULL,
     `path` TEXT NOT NULL DEFAULT ''
 );
+SQL);
+$DB->commit();

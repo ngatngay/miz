@@ -47,7 +47,7 @@ echo "config-ing..."
 # ========
 
 bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
-"/usr/bin/php${PHP_DEFAULT}" /miz/panel/system/install-db.php
+"/usr/bin/php${PHP_DEFAULT}" /miz/miz-db.php
 chmod 600 /miz-data/data.db
 echo
 echo '>>'
@@ -256,7 +256,7 @@ After=haproxy.service apache2.service miz-admin-php-fpm.service
 [Service]
 Type=exec
 Environment=MIZ_SERVICE=true
-ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/panel/system/service-config.php
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config.php
 Restart=always
 RestartSec=3
 
@@ -274,7 +274,7 @@ After=miz-admin-config.service
 Type=exec
 Environment=MIZ_SERVICE=true
 UMask=0077
-ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/panel/system/service-certs.php
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/certs.php
 Restart=always
 RestartSec=3
 

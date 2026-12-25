@@ -38,11 +38,6 @@ class miz_cron
     {
         global $DB;
 
-        $lock = fopen('/miz-data/cron.lock', 'c');
-        if (!$lock || !flock($lock, LOCK_EX)) {
-            return 'Không thể khóa cấu hình cron.';
-        }
-
         try {
             $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
         } catch (PDOException $e) {

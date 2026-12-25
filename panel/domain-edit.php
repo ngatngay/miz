@@ -55,23 +55,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $saved = false;
-        $DB->exec('BEGIN IMMEDIATE');
         try {
             $result = miz_domain::save($forms, $id);
             if (is_int($result)) {
                 $id = $result;
-                $saved = true;
             } else {
                 $errors[] = $result;
             }
         } catch (PDOException $e) {
             $errors[] = 'Không lưu được domain.';
-        } finally {
-            $DB->exec($saved ? 'COMMIT' : 'ROLLBACK');
         }
 
-        if ($saved) {
+        if (!$errors) {
             if ($is_edit_mode && $old_key !== miz_domain::parse_id(strtolower($forms['domains']))) {
                 miz_domain::clear_preview($old_key);
             }

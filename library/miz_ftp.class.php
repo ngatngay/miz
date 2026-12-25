@@ -67,10 +67,6 @@ class miz_ftp
 
         $tmp_source = null;
         try {
-            $lock = fopen('/miz-data/ftp.lock', 'c');
-            if (!$lock || !flock($lock, LOCK_EX)) {
-                return [false, 'Không thể khóa cấu hình FTP.'];
-            }
             $items = $DB->query(
                 'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
             )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
@@ -119,7 +115,7 @@ class miz_ftp
                 return [false, 'Không chmod được file tạm DB.'];
             }
 
-            if (file_put_contents($tmp_source, $virt, LOCK_EX) === false) {
+            if (file_put_contents($tmp_source, $virt) === false) {
                 return [false, 'Không ghi được file tạm DB.'];
             }
 

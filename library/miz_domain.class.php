@@ -30,7 +30,6 @@ class miz_domain
         ];
     }
 
-    // Bên gọi mở transaction trước khi kiểm tra trùng.
     public static function save(array $data, int $id = 0): int|string
     {
         global $DB;

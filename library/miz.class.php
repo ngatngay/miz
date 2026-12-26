@@ -2,12 +2,6 @@
 
 class miz
 {
-    public static function get_sys_cpu()
-    {
-        $cpu_info = shell_exec("nproc"); // Lấy số lượng CPU core
-        return (int)$cpu_info;
-    }
-
     public static function mkdir(string $path, int $permission = 0700): void
     {
         if (!is_dir($path)) {

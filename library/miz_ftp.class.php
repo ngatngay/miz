@@ -52,15 +52,6 @@ class miz_ftp
         return implode('/', $parts);
     }
 
-    private static function run(string $cmd, ?string &$output = null): bool
-    {
-        $lines = [];
-        exec($cmd . ' 2>&1', $lines, $exit_code);
-        $output = implode("\n", $lines);
-
-        return $exit_code === 0;
-    }
-
     public static function apply(): array
     {
         global $DB;
@@ -73,8 +64,11 @@ class miz_ftp
 
             $conf_dir = escapeshellarg(self::USER_CONF_DIR);
 
-            if (!self::run("(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)", $output)) {
-                return [false, 'Không tạo lại được ' . self::USER_CONF_DIR . "\n" . $output];
+            $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                return [false, 'Không tạo lại được ' . self::USER_CONF_DIR . "\n" . implode("\n", $cmd_out)];
             }
 
             $virt = '';
@@ -84,9 +78,10 @@ class miz_ftp
 
                 if (!is_dir($dir)) {
                     $cmd = 'sudo -u ' . escapeshellarg(self::MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
-
-                    if (!self::run($cmd, $output)) {
-                        return [false, 'Không tạo được thư mục ' . $dir . "\n" . $output];
+                    $cmd_out = [];
+                    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                    if ($cmd_code !== 0) {
+                        return [false, 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out)];
                     }
                 }
 
@@ -119,11 +114,13 @@ class miz_ftp
                 return [false, 'Không ghi được file tạm DB.'];
             }
 
-            if (!self::run('rm -f -- ' . escapeshellarg(self::DB_FILE), $output)) {
-                return [false, "Không xoá được DB cũ.\n" . $output];
+            $cmd = 'rm -f -- ' . escapeshellarg(self::DB_FILE);
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                return [false, "Không xoá được DB cũ.\n" . implode("\n", $cmd_out)];
             }
 
-            $output = '';
             $cmd = 'db_load -T -t hash -f '
                 . escapeshellarg($tmp_source)
                 . ' ' . escapeshellarg(self::DB_FILE);
@@ -131,13 +128,14 @@ class miz_ftp
             $old_umask = umask(0077);
 
             try {
-                $db_loaded = self::run($cmd, $output);
+                $cmd_out = [];
+                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
             } finally {
                 umask($old_umask);
             }
 
-            if (!$db_loaded) {
-                return [false, 'db_load lỗi' . ($output !== '' ? "\n" . $output : '')];
+            if ($cmd_code !== 0) {
+                return [false, 'db_load lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
             }
 
             clearstatcache(true, self::DB_FILE);
@@ -165,10 +163,11 @@ class miz_ftp
 
             chmod('/etc/vsftpd.conf', 0644);
 
-            $output = '';
-
-            if (!self::run('systemctl restart vsftpd', $output)) {
-                return [false, 'Restart vsftpd lỗi' . ($output !== '' ? "\n" . $output : '')];
+            $cmd = 'systemctl restart vsftpd';
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                return [false, 'Restart vsftpd lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
             }
 
             return [true, ''];

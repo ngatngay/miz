@@ -72,10 +72,14 @@ function miz_cert_sync(array $active, array $previous): bool
         return true;
     }
 
-    if (miz_haproxy_reload()) {
+    $cmd = 'systemctl reload haproxy';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code === 0) {
         return true;
     }
 
+    error_log("ERROR: {$cmd}\n" . implode("\n", $cmd_out));
     foreach ($previous as $path => $old) {
         if ($old === null) {
             unlink($path);

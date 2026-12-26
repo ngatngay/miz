@@ -291,7 +291,27 @@ backend $backend_name
     $template = tpl_get('haproxy.cfg');
     $config = str_replace(['30s#miz_fe', '#miz_generator'], [$http_keepalive . 's', $haproxy], $template);
 
-    return config_write(MIZ_HAPROXY_CONFIG_FILE, $config) && miz_haproxy_reload();
+    if (!config_write(MIZ_HAPROXY_CONFIG_FILE, $config)) {
+        return false;
+    }
+
+    $cmd = 'haproxy -c -f ' . escapeshellarg(MIZ_HAPROXY_CONFIG_FILE);
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+        return false;
+    }
+
+    $cmd = 'systemctl reload haproxy';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+        return false;
+    }
+
+    return true;
 }
 
 setting_set_update('domains', true);

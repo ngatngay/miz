@@ -8,4 +8,4 @@ if ($id <= 0 || (string) $id !== $_GET['id']) {
     exit('ID không hợp lệ.');
 }
 
-require __DIR__ . '/system/cron-form.php';
+require __DIR__ . '/cron-form.php';

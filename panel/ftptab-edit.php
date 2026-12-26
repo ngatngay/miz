@@ -73,7 +73,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
                 if ($id === 0) {
                     $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
                         ->execute([$item['user'], $item['path'], $password]);
-                    $id = (int) $DB->lastInsertId();
                 } else {
                     $stmt = $DB->prepare(
                         "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
@@ -86,12 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
                 }
 
                 if (!$errors) {
-                    [$ok, $output] = miz_ftp::apply();
-                    if ($ok) {
-                        header('Location: /ftptab.php?done=' . $action);
-                        exit;
-                    }
-                    $errors[] = 'Đã lưu trong SQLite. Không áp dụng được cấu hình FTP. ' . $output;
+                    setting_set_update('ftps', true);
+                    header('Location: /ftptab.php?done=' . $action);
+                    exit;
                 }
             }
         } catch (PDOException $e) {

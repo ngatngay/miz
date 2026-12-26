@@ -66,18 +66,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             if (!$stmt->rowCount()) {
                 $errors[] = 'Cron không còn tồn tại.';
             } else {
-                if ($id === 0) {
-                    $id = (int) $DB->lastInsertId();
-                }
-                $error = miz_cron::deploy();
-                if ($error === null) {
-                    header('Location: /crontab.php?done=' . $action);
-                    exit;
-                }
-                $errors[] = 'Đã lưu cron trong SQLite. ' . $error;
+                setting_set_update('crons', true);
+                header('Location: /crontab.php?done=' . $action);
+                exit;
             }
         } catch (PDOException $e) {
-            $errors[] = 'Không lưu hoặc áp dụng được cron.';
+            $errors[] = 'Không lưu được cron.';
         }
     }
 

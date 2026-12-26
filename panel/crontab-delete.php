@@ -15,13 +15,9 @@ $stmt->closeCursor();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $DB->prepare('DELETE FROM `crons` WHERE `id` = ?')->execute([$id]);
-    $error = miz_cron::deploy();
-    if ($error === null) {
-        header('Location: /crontab.php?done=delete');
-        exit;
-    }
-    $error = 'Đã xóa cron trong SQLite. ' . $error;
-    $item = false;
+    setting_set_update('crons', true);
+    header('Location: /crontab.php?done=delete');
+    exit;
 }
 
 $site_title = 'Xóa cron';
@@ -31,7 +27,7 @@ require SITE_HEADER;
 <h1 class="h4 mb-3">Xóa cron</h1>
 
 <?php if (!is_array($item)) { ?>
-<div class="alert alert-danger"><?= e($error ?? 'Cron không tồn tại.') ?></div>
+<div class="alert alert-danger">Cron không tồn tại.</div>
 <a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Quay lại danh sách</a>
 <?php } else { ?>
 <div class="card shadow-sm mb-3 small">

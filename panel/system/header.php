@@ -64,3 +64,9 @@ $site_head = isset($site_head) ? $site_head : '';
 </div>
 
 <div class="container panel-shell py-3">
+
+<?php if (setting_has_update('domains') || setting_has_update('ftps') || setting_has_update('crons')) { ?>
+    <div class="alert alert-info">Đang cập nhật cấu hình...</div>
+<?php } elseif (setting_has_update_error()) { ?>
+    <div class="alert alert-danger">Cập nhật cấu hình thất bại. Xem log của miz-admin-config.service.</div>
+<?php } ?>

@@ -50,3 +50,33 @@ function str_replace_file($find, $replace, $file)
 
     return file_put_contents($file, $content) !== false;
 }
+
+function setting_has_update(string $name): bool
+{
+    global $DB;
+
+    $stmt = $DB->prepare('SELECT `value` FROM `settings` WHERE `key` = ?');
+    $stmt->execute(['update_' . $name]);
+
+    return (bool) $stmt->fetchColumn();
+}
+
+function setting_set_update(string $name, bool $update): void
+{
+    global $DB;
+
+    $DB->prepare(
+        'INSERT INTO `settings` (`key`, `value`) VALUES (?, ?)
+         ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`'
+    )->execute(['update_' . $name, (int) $update]);
+}
+
+function setting_has_update_error(): bool
+{
+    return setting_has_update('error');
+}
+
+function setting_set_update_error(bool $error): void
+{
+    setting_set_update('error', $error);
+}

@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             "INSERT INTO `settings` (`key`, `value`) VALUES ('http_keepalive', ?)
              ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`"
         )->execute([$seconds]);
+        setting_set_update('domains', true);
     }
 }
 

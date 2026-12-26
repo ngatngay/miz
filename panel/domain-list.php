@@ -22,7 +22,6 @@ $domains = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` O
 
 <div class="mb-3">
     <a class="btn btn-sm btn-primary" href="/domain-edit.php">Thêm domain</a>
-    <a href="/cmd.php?cmd=/miz/bin/miz-deploy" class="btn btn-sm btn-success">CẬP NHẬT CÀI ĐẶT</a>
 </div>
 
 <?php foreach ($domains as $domain_config) {

@@ -70,7 +70,10 @@ function deploy_domains(): bool
     ksort($domains_runtime, SORT_STRING);
     foreach ($domains_runtime as $domain_id => $domain) {
         miz_domain_clear_preview((string) $domain_id);
-        miz_mkdir($domain['domain_tmp_path']);
+
+        if (!is_dir($domain['domain_tmp_path'])) {
+            mkdir($domain['domain_tmp_path'], 0700, true);
+        }
     }
 
     // PHP-FPM
@@ -88,7 +91,7 @@ function deploy_domains(): bool
         }
 
         $php_conf = $domain['domain_tmp_path'] . '/php-fpm-pool.conf';
-        $php_tpl = miz_gen_tpl('php-fpm-pool.conf', $domain);
+        $php_tpl = tpl_gen('php-fpm-pool.conf', $domain);
         if (!config_write($php_conf, $php_tpl)) {
             return false;
         }
@@ -166,12 +169,12 @@ function deploy_domains(): bool
         }
 
         // gen tpl
-        $apache_tpl = miz_gen_tpl('apache-vhost.conf', $domain);
+        $apache_tpl = tpl_gen('apache-vhost.conf', $domain);
 
         if ($domain['mode'] !== 'php') {
-            $apache_tpl = miz_tpl_replace_block($apache_tpl, 'php', '');
+            $apache_tpl = tpl_replace_block($apache_tpl, 'php', '');
         } elseif ($domain['mode_php'] === '0') {
-            $apache_tpl = miz_tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
+            $apache_tpl = tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
         }
 
         if (!config_write($domain['domain_tmp_path'] . '/apache.conf', $apache_tpl)) {
@@ -285,7 +288,7 @@ backend $backend_name
     }
 
     $haproxy = $haproxy_fe . $haproxy_be;
-    $template = miz_get_tpl('haproxy.cfg');
+    $template = tpl_get('haproxy.cfg');
     $config = str_replace(['30s#miz_fe', '#miz_generator'], [$http_keepalive . 's', $haproxy], $template);
 
     return config_write(MIZ_HAPROXY_CONFIG_FILE, $config) && miz_haproxy_reload();

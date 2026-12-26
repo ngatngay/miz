@@ -7,14 +7,11 @@ $site_title = 'settings';
 
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $seconds = filter_var($_POST['http_keepalive'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-    if ($seconds === false) {
+    $http_keepalive = (int) ($_POST['http_keepalive'] ?? 0);
+    if ($http_keepalive < 0) {
         $error = 'Keepalive phải là số nguyên không âm (giây).';
     } else {
-        $DB->prepare(
-            "INSERT INTO `settings` (`key`, `value`) VALUES ('http_keepalive', ?)
-             ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`"
-        )->execute([$seconds]);
+        setting_set_keepalive($http_keepalive);
         setting_set_update('domains', true);
     }
 }

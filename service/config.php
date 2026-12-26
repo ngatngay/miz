@@ -11,17 +11,6 @@ require '/miz/miz.php';
 
 set_time_limit(0);
 
-function config_run(string $command): bool
-{
-    exec($command . ' 2>&1', $output, $code);
-    if ($code !== 0) {
-        echo "ERROR: {$command}\n" . implode("\n", $output) . "\n";
-        return false;
-    }
-
-    return true;
-}
-
 function config_write(string $path, string $content): bool
 {
     if ($content === '' || file_put_contents($path, $content) !== strlen($content)) {
@@ -85,7 +74,11 @@ function deploy_domains(): bool
     }
 
     // PHP-FPM
-    if (!config_run('rm -rf /etc/php/*/fpm/pool.d/9-*.conf')) {
+    $cmd = 'rm -rf /etc/php/*/fpm/pool.d/9-*.conf';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
     }
 
@@ -123,26 +116,47 @@ function deploy_domains(): bool
     }
 
     foreach ($versions as $v) {
-        if (!config_run('php-fpm' . escapeshellarg($v) . ' -t')) {
+        $cmd = 'php-fpm' . escapeshellarg($v) . ' -t';
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+        if ($cmd_code !== 0) {
+            echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
             return false;
         }
     }
 
     foreach ($versions as $v) {
-        if (!config_run('systemctl reload ' . escapeshellarg("php{$v}-fpm"))) {
+        $cmd = 'systemctl reload ' . escapeshellarg("php{$v}-fpm");
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+        if ($cmd_code !== 0) {
+            echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
             return false;
         }
     }
 
-    if (!config_run('rm -rf /var/lib/php/opcaches/*')) {
+    $cmd = 'rm -rf /var/lib/php/opcaches/*';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
     }
 
     // Apache
-    if (!config_run('rm -rf /etc/apache2/sites-available/9-*.conf')) {
+    $cmd = 'rm -rf /etc/apache2/sites-available/9-*.conf';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
     }
-    if (!config_run('rm -rf /etc/apache2/sites-enabled/9-*.conf')) {
+
+    $cmd = 'rm -rf /etc/apache2/sites-enabled/9-*.conf';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
     }
 
@@ -176,7 +190,19 @@ function deploy_domains(): bool
         }
     }
 
-    if (!config_run('apachectl configtest') || !config_run('systemctl reload apache2')) {
+    $cmd = 'apachectl configtest';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+        return false;
+    }
+
+    $cmd = 'systemctl reload apache2';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
     }
 

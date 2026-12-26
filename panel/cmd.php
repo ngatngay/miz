@@ -4,9 +4,9 @@ define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
 $site_title = 'cmd';
-$command = trim((string) ($_GET['cmd'] ?? ''));
+$cmd = trim((string) ($_GET['cmd'] ?? ''));
 
-if (isset($_GET['stream']) && !empty($command)) {
+if (isset($_GET['stream']) && !empty($cmd)) {
     ini_set('zlib.output_compression', '0');
     ini_set('output_buffering', 'Off');
     set_time_limit(0);
@@ -21,31 +21,28 @@ if (isset($_GET['stream']) && !empty($command)) {
         ob_end_flush();
     }
 
-  //
-
     $descriptors = [
         0 => ['pipe', 'r'],
         1 => ['pipe', 'w'],
     ];
-    $process = proc_open($command . ' 2>&1', $descriptors, $pipes);
+    $process = proc_open($cmd . ' 2>&1', $descriptors, $pipes);
 
     if (is_resource($process)) {
         fclose($pipes[0]);
-        $exit_code = -1;
 
-        while ($line = fgets($pipes[1])) {
-            echo 'data: ' . json_encode($line) . "\n\n";
+        while (($cmd_out = fgets($pipes[1])) !== false) {
+            echo 'data: ' . json_encode($cmd_out) . "\n\n";
             echo ':' . str_repeat(' ', 10000) . "\n";
             flush();
         }
 
         fclose($pipes[1]);
-        $exit_code = proc_close($process);
+        $cmd_code = proc_close($process);
     } else {
-        $exit_code = -1;
+        $cmd_code = -1;
     }
 
-    echo "event: done\ndata: $exit_code\n\n";
+    echo "event: done\ndata: $cmd_code\n\n";
     flush();
     exit;
 }
@@ -59,7 +56,7 @@ require SITE_HEADER;
 <div class="cmd-form mb-3">
     <div class="mb-2">
         <label class="form-label" for="command">Command</label>
-        <textarea class="form-control font-monospace" id="command" name="command" rows="5"><?= e($command) ?></textarea>
+        <textarea class="form-control font-monospace" id="command" name="command" rows="5"><?= e($cmd) ?></textarea>
     </div>
     <div class="d-flex gap-2">
         <button type="button" class="btn btn-primary" id="run-btn">Chạy lệnh</button>

@@ -36,13 +36,15 @@ while (true) {
         }
 
         $next[$domain] = time() + 3600;
-        [$code, $output] = miz_cert::exists($domain)
-            ? miz_cert::renew($domain)
-            : miz_cert::get($domain);
+        $action = miz_cert::exists($domain) ? '--renew' : '--issue --standalone --httpport 18082';
+        $cmd = '/miz/bin/acme.sh --home /miz-data/acme --server letsencrypt'
+            . " {$action} --keylength 2048 -d " . escapeshellarg($domain);
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
 
         // acme.sh returns 2 when renewal is not due.
-        if (!in_array($code, [0, 2], true) || !miz_cert::exists($domain)) {
-            error_log("ACME {$domain} ({$code}): " . implode(' ', array_slice($output, -10)));
+        if (!in_array($cmd_code, [0, 2], true) || !miz_cert::exists($domain)) {
+            error_log("ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)));
             continue;
         }
 

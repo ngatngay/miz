@@ -2,31 +2,12 @@
 
 class miz_cert
 {
-    private const ACME = '/miz/bin/acme.sh --home /miz-data/acme --server letsencrypt';
     private const DIR = '/var/lib/haproxy/cert';
 
     public static function exists(string $domain): bool
     {
         return is_file("/miz-data/acme/{$domain}/fullchain.cer")
             && is_file("/miz-data/acme/{$domain}/{$domain}.key");
-    }
-
-    public static function get(string $domain): array
-    {
-        return self::run('--issue --standalone --httpport 18082', $domain);
-    }
-
-    public static function renew(string $domain): array
-    {
-        return self::run('--renew', $domain);
-    }
-
-    private static function run(string $action, string $domain): array
-    {
-        $command = self::ACME . " {$action} --keylength 2048 -d " . escapeshellarg($domain);
-        exec($command . ' 2>&1', $output, $code);
-
-        return [$code, $output];
     }
 
     private static function write(string $path, string $pem): ?string
@@ -92,8 +73,7 @@ class miz_cert
             return true;
         }
 
-        passthru('haproxy -c -f /etc/haproxy/haproxy.cfg && systemctl reload haproxy', $code);
-        if ($code === 0) {
+        if (miz_haproxy::reload()) {
             return true;
         }
 

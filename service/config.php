@@ -26,7 +26,7 @@ function deploy_domains(): bool
     global $DB;
 
     $http_keepalive = setting_get_keepalive();
-    $versions = miz_php::list_fpm();
+    $versions = miz_php_list_fpm();
     $domains_runtime = [];
     $rows = $DB->query(
         "SELECT `domains`, `mode`, `data` FROM `domains` WHERE `status` = 'on'"
@@ -43,7 +43,7 @@ function deploy_domains(): bool
         $domain['domains_arr'] = explode("\n", trim($row['domains'], "\n"));
         $domain['domain'] = $domain['domains_arr'][0];
         $domain['domains'] = implode(' ', $domain['domains_arr']);
-        $domain_id = miz_domain::parse_id($row['domains']);
+        $domain_id = miz_domain_parse_id($row['domains']);
 
         if ($domain['mode'] === 'php' && $domain['mode_php'] !== '0'
             && !in_array($domain['mode_php'], $versions, true)
@@ -69,8 +69,8 @@ function deploy_domains(): bool
 
     ksort($domains_runtime, SORT_STRING);
     foreach ($domains_runtime as $domain_id => $domain) {
-        miz_domain::clear_preview((string) $domain_id);
-        miz::mkdir($domain['domain_tmp_path']);
+        miz_domain_clear_preview((string) $domain_id);
+        miz_mkdir($domain['domain_tmp_path']);
     }
 
     // PHP-FPM
@@ -88,7 +88,7 @@ function deploy_domains(): bool
         }
 
         $php_conf = $domain['domain_tmp_path'] . '/php-fpm-pool.conf';
-        $php_tpl = miz::gen_tpl('php-fpm-pool.conf', $domain);
+        $php_tpl = miz_gen_tpl('php-fpm-pool.conf', $domain);
         if (!config_write($php_conf, $php_tpl)) {
             return false;
         }
@@ -166,12 +166,12 @@ function deploy_domains(): bool
         }
 
         // gen tpl
-        $apache_tpl = miz::gen_tpl('apache-vhost.conf', $domain);
+        $apache_tpl = miz_gen_tpl('apache-vhost.conf', $domain);
 
         if ($domain['mode'] !== 'php') {
-            $apache_tpl = miz::tpl_replace_block($apache_tpl, 'php', '');
+            $apache_tpl = miz_tpl_replace_block($apache_tpl, 'php', '');
         } elseif ($domain['mode_php'] === '0') {
-            $apache_tpl = miz::tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
+            $apache_tpl = miz_tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
         }
 
         if (!config_write($domain['domain_tmp_path'] . '/apache.conf', $apache_tpl)) {
@@ -285,10 +285,10 @@ backend $backend_name
     }
 
     $haproxy = $haproxy_fe . $haproxy_be;
-    $template = miz::get_tpl('haproxy.cfg');
+    $template = miz_get_tpl('haproxy.cfg');
     $config = str_replace(['30s#miz_fe', '#miz_generator'], [$http_keepalive . 's', $haproxy], $template);
 
-    return config_write('/etc/haproxy/haproxy.cfg', $config) && miz_haproxy::reload();
+    return config_write(MIZ_HAPROXY_CONFIG_FILE, $config) && miz_haproxy_reload();
 }
 
 setting_set_update('domains', true);
@@ -315,7 +315,7 @@ while (true) {
     if (setting_has_update('ftps')) {
         $updated = true;
         try {
-            [$ok, $output] = miz_ftp::apply();
+            [$ok, $output] = miz_ftp_apply();
             if (!$ok) {
                 echo "FTP ERROR: {$output}\n";
                 $error = true;
@@ -330,7 +330,7 @@ while (true) {
     if (setting_has_update('crons')) {
         $updated = true;
         try {
-            $message = miz_cron::deploy();
+            $message = miz_cron_deploy();
             if ($message !== null) {
                 echo "CRON ERROR: {$message}\n";
                 $error = true;

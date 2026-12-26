@@ -46,8 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
         $errors[] = 'Dữ liệu FTP không hợp lệ.';
     } else {
-        $item['user'] = miz_ftp::sanitize_user($_POST['user'] ?? '');
-        $path = miz_ftp::normalize_path($_POST['path'] ?? '');
+        $item['user'] = miz_ftp_sanitize_user($_POST['user'] ?? '');
+        $path = miz_ftp_normalize_path($_POST['path'] ?? '');
         $password = $_POST['password'] ?? '';
 
         if ($path === null) {
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             $item['path'] = $path;
         }
 
-        $error = miz_ftp::validate($item['user'], $password, $id > 0);
+        $error = miz_ftp_validate($item['user'], $password, $id > 0);
         if ($error !== null) {
             $errors[] = $error;
         }

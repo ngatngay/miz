@@ -14,9 +14,7 @@ if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
 
 // LOAD LIBRARY
 
-require __DIR__ . '/library/functions.php';
-
-foreach (glob(__DIR__ . '/library/*.class.php') as $file) {
+foreach (glob(__DIR__ . '/library/*.php') as $file) {
     require $file;
 }
 

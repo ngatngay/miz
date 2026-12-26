@@ -33,7 +33,7 @@ function crontab_form_fields(array $item): void
 }
 
 $errors = [];
-$item = miz_cron::config_tpl();
+$item = miz_cron_config_tpl();
 if ($id > 0) {
     $stmt = $DB->prepare('SELECT `user`, `expression`, `cmd`, `desc` FROM `crons` WHERE `id` = ?');
     $stmt->execute([$id]);
@@ -46,7 +46,7 @@ if ($id > 0) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $data = array_intersect_key($_POST, $item) + $item;
-    $error = miz_cron::validate($data);
+    $error = miz_cron_validate($data);
     if ($error !== null) {
         $errors[] = $error;
     } else {

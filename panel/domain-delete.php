@@ -16,7 +16,7 @@ $stmt->closeCursor();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $domain) {
     $DB->prepare('DELETE FROM `domains` WHERE `id` = ?')->execute([$id]);
     setting_set_update('domains', true);
-    miz_domain::clear_preview(miz_domain::parse_id($domain['domains']));
+    miz_domain_clear_preview(miz_domain_parse_id($domain['domains']));
     header('Location: /');
     exit;
 }

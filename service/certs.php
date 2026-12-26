@@ -36,14 +36,14 @@ while (true) {
         }
 
         $next[$domain] = time() + 3600;
-        $action = miz_cert::exists($domain) ? '--renew' : '--issue --standalone --httpport 18082';
-        $cmd = '/miz/bin/acme.sh --home /miz-data/acme --server letsencrypt'
+        $action = miz_cert_exists($domain) ? '--renew' : '--issue --standalone --httpport 18082';
+        $cmd = '/miz/bin/acme.sh --home ' . escapeshellarg(MIZ_CERT_ACME_HOME) . ' --server letsencrypt'
             . " {$action} --keylength 2048 -d " . escapeshellarg($domain);
         $cmd_out = [];
         exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
 
         // acme.sh returns 2 when renewal is not due.
-        if (!in_array($cmd_code, [0, 2], true) || !miz_cert::exists($domain)) {
+        if (!in_array($cmd_code, [0, 2], true) || !miz_cert_exists($domain)) {
             error_log("ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)));
             continue;
         }
@@ -54,14 +54,14 @@ while (true) {
 
     $previous = [];
     foreach ($pending as $domain => $_) {
-        $error = miz_cert::commit($domain, $previous);
+        $error = miz_cert_commit($domain, $previous);
         if ($error !== null) {
             error_log($error);
             $next[$domain] = time() + 3600;
         }
     }
 
-    if (miz_cert::sync($active, $previous)) {
+    if (miz_cert_sync($active, $previous)) {
         $pending = [];
     } else {
         error_log('HAProxy reload failed, rollback attempted.');

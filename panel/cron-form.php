@@ -1,14 +1,8 @@
 <?php
 
-define('ACCESS', true);
-require __DIR__ . '/system/init.php';
+defined('ACCESS') or exit('Not access');
 
-$id = (int) ($_GET['id'] ?? 0);
-if ($id < 0 || (string) $id !== ($_GET['id'] ?? '0')) {
-    exit('ID không hợp lệ.');
-}
-
-function crontab_form_fields(array $item): void
+function cron_form_fields(array $item): void
 {
     echo '<div class="row g-2 mb-2">';
     echo '<div class="col-md-3">';
@@ -67,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
                 $errors[] = 'Cron không còn tồn tại.';
             } else {
                 setting_set_update('crons', true);
-                header('Location: /crontab.php?done=' . $action);
+                header('Location: /cron-list.php?done=' . $action);
                 exit;
             }
         } catch (PDOException $e) {
@@ -97,16 +91,16 @@ require SITE_HEADER;
 <form method="post">
     <div class="card shadow-sm mb-3 small">
         <div class="card-body">
-            <?php crontab_form_fields($item); ?>
+            <?php cron_form_fields($item); ?>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm"><?= $is_edit ? 'Lưu' : 'Thêm' ?></button>
-                <a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Hủy</a>
+                <a class="btn btn-outline-secondary btn-sm" href="/cron-list.php">Hủy</a>
             </div>
         </div>
     </div>
 </form>
 <?php } else { ?>
-<a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Quay lại danh sách</a>
+<a class="btn btn-outline-secondary btn-sm" href="/cron-list.php">Quay lại danh sách</a>
 <?php } ?>
 
 <?php require SITE_FOOTER; ?>

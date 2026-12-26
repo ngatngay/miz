@@ -16,7 +16,7 @@ $stmt->closeCursor();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $DB->prepare('DELETE FROM `ftps` WHERE `id` = ?')->execute([$id]);
     setting_set_update('ftps', true);
-    header('Location: /ftptab.php?done=delete');
+    header('Location: /ftp-list.php?done=delete');
     exit;
 }
 
@@ -28,7 +28,7 @@ require SITE_HEADER;
 
 <?php if (!is_array($item)) { ?>
 <div class="alert alert-danger">Tài khoản FTP không tồn tại.</div>
-<a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Quay lại danh sách</a>
+<a class="btn btn-outline-secondary btn-sm" href="/ftp-list.php">Quay lại danh sách</a>
 <?php } else { ?>
 <div class="card shadow-sm mb-3 small">
     <div class="card-body">
@@ -40,7 +40,7 @@ require SITE_HEADER;
 
 <form method="post" class="d-flex gap-2">
     <button type="submit" class="btn btn-danger btn-sm">Xóa tài khoản FTP</button>
-    <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Hủy</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/ftp-list.php">Hủy</a>
 </form>
 <?php } ?>
 

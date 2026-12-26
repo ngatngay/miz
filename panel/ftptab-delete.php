@@ -12,19 +12,12 @@ $stmt = $DB->prepare('SELECT `user`, `path` FROM `ftps` WHERE `id` = ?');
 $stmt->execute([$id]);
 $item = $stmt->fetch();
 $stmt->closeCursor();
-$errors = [];
-$deleted = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $DB->prepare('DELETE FROM `ftps` WHERE `id` = ?')->execute([$id]);
-    $deleted = true;
-
-    [$ok, $output] = miz_ftp::apply();
-    if ($ok) {
-        header('Location: /ftptab.php?done=delete');
-        exit;
-    }
-    $errors[] = $output;
+    setting_set_update('ftps', true);
+    header('Location: /ftptab.php?done=delete');
+    exit;
 }
 
 $site_title = 'Xóa tài khoản FTP';
@@ -33,18 +26,7 @@ require SITE_HEADER;
 
 <h1 class="h4 mb-3">Xóa tài khoản FTP</h1>
 
-<?php if ($errors) { ?>
-<div class="alert alert-danger">
-    <?php foreach ($errors as $error) { ?>
-    <div><?= e($error) ?></div>
-    <?php } ?>
-</div>
-<?php } ?>
-
-<?php if ($deleted) { ?>
-<div class="alert alert-warning">Tài khoản đã bị xóa khỏi danh sách cấu hình nhưng cấu hình hệ thống chưa áp dụng thành công.</div>
-<a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Quay lại danh sách</a>
-<?php } elseif (!is_array($item)) { ?>
+<?php if (!is_array($item)) { ?>
 <div class="alert alert-danger">Tài khoản FTP không tồn tại.</div>
 <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Quay lại danh sách</a>
 <?php } else { ?>

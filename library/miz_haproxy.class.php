@@ -2,24 +2,29 @@
 
 class miz_haproxy
 {
-    
-    public static function check_config()
+    public static function check_config(): bool
     {
-        passthru("haproxy -c -f /etc/haproxy/haproxy.cfg", $cmd_status);
-
-        if ($cmd_status !== 0) {
-            exit(1);
+        exec('haproxy -c -f /etc/haproxy/haproxy.cfg 2>&1', $output, $code);
+        if ($code !== 0) {
+            echo "HAProxy config error\n" . implode("\n", $output) . "\n";
+            return false;
         }
+
+        return true;
     }
 
-    public static function reload()
+    public static function reload(): bool
     {
-        passthru("haproxy -c -f /etc/haproxy/haproxy.cfg", $cmd_status);
-
-        if ($cmd_status !== 0) {
-            exit(1);
+        if (!self::check_config()) {
+            return false;
         }
 
-        passthru("systemctl reload haproxy");
+        exec('systemctl reload haproxy 2>&1', $output, $code);
+        if ($code !== 0) {
+            echo "HAProxy reload error\n" . implode("\n", $output) . "\n";
+            return false;
+        }
+
+        return true;
     }
 }

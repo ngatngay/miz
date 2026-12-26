@@ -59,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = miz_domain::save($forms, $id);
             if (is_int($result)) {
                 $id = $result;
+                setting_set_update('domains', true);
             } else {
                 $errors[] = $result;
             }
@@ -96,7 +97,6 @@ require SITE_HEADER;
 <div class="alert alert-success">
     <div><?= e($success_act === 'add' ? 'Thêm domain thành công.' : 'Cập nhật domain thành công.') ?></div>
 
-    <br><a href="/cmd.php?cmd=/miz/bin/miz-deploy" class="btn btn-success">CẬP NHẬT CÀI ĐẶT</a>
 </div>
 <?php } ?>
 

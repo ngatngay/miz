@@ -13,7 +13,7 @@ $show_success = !empty($_GET['success']);
 $success_act = $_GET['act'] ?? '';
 $modes = ['php', 'static', 'proxy'];
 $php_versions = ['0' => 'Tắt'];
-foreach (miz_php::list_fpm() as $version) {
+foreach (miz_php_list_fpm() as $version) {
     $php_versions[$version] = 'PHP ' . $version;
 }
 
@@ -34,10 +34,10 @@ if ($is_edit_mode) {
     $forms['domains'] = trim($site['domains'], "\n");
     $forms['status'] = $site['status'];
     $forms['mode'] = $site['mode'];
-    $old_key = miz_domain::parse_id($site['domains']);
+    $old_key = miz_domain_parse_id($site['domains']);
     $conf_path = "/miz-data/domains/$old_key/tmp";
 } else {
-    $forms = miz_domain::config_tpl();
+    $forms = miz_domain_config_tpl();
 }
 
 $errors = [];
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            $result = miz_domain::save($forms, $id);
+            $result = miz_domain_save($forms, $id);
             if (is_int($result)) {
                 $id = $result;
                 setting_set_update('domains', true);
@@ -68,8 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            if ($is_edit_mode && $old_key !== miz_domain::parse_id(strtolower($forms['domains']))) {
-                miz_domain::clear_preview($old_key);
+            if ($is_edit_mode && $old_key !== miz_domain_parse_id(strtolower($forms['domains']))) {
+                miz_domain_clear_preview($old_key);
             }
             header('Location: domain-edit.php?id=' . $id . '&success=1&act=' . ($is_edit_mode ? 'edit' : 'add'));
             exit;

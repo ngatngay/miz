@@ -16,7 +16,7 @@ $stmt->closeCursor();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     $DB->prepare('DELETE FROM `crons` WHERE `id` = ?')->execute([$id]);
     setting_set_update('crons', true);
-    header('Location: /crontab.php?done=delete');
+    header('Location: /cron-list.php?done=delete');
     exit;
 }
 
@@ -28,7 +28,7 @@ require SITE_HEADER;
 
 <?php if (!is_array($item)) { ?>
 <div class="alert alert-danger">Cron không tồn tại.</div>
-<a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Quay lại danh sách</a>
+<a class="btn btn-outline-secondary btn-sm" href="/cron-list.php">Quay lại danh sách</a>
 <?php } else { ?>
 <div class="card shadow-sm mb-3 small">
     <div class="card-body">
@@ -43,7 +43,7 @@ require SITE_HEADER;
 
 <form method="post" class="d-flex gap-2">
     <button type="submit" class="btn btn-danger btn-sm">Xóa cron</button>
-    <a class="btn btn-outline-secondary btn-sm" href="/crontab.php">Hủy</a>
+    <a class="btn btn-outline-secondary btn-sm" href="/cron-list.php">Hủy</a>
 </form>
 <?php } ?>
 

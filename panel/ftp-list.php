@@ -20,7 +20,7 @@ if ($done === 'add') {
 
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h1 class="h3 mb-0">FTP</h1>
-    <a class="btn btn-primary btn-sm" href="/ftptab-edit.php">Thêm tài khoản FTP</a>
+    <a class="btn btn-primary btn-sm" href="/ftp-add.php">Thêm tài khoản FTP</a>
 </div>
 
 <?php if (!$items) { ?>
@@ -41,8 +41,8 @@ if ($done === 'add') {
             </div>
         </div>
         <div class="d-flex gap-2">
-            <a class="btn btn-warning btn-sm" href="/ftptab-edit.php?id=<?= $item['id'] ?>">Sửa</a>
-            <a class="btn btn-danger btn-sm" href="/ftptab-delete.php?id=<?= $item['id'] ?>">Xóa</a>
+            <a class="btn btn-warning btn-sm" href="/ftp-edit.php?id=<?= $item['id'] ?>">Sửa</a>
+            <a class="btn btn-danger btn-sm" href="/ftp-delete.php?id=<?= $item['id'] ?>">Xóa</a>
         </div>
     </div>
 </div>

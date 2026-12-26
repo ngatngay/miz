@@ -1,14 +1,8 @@
 <?php
 
-define('ACCESS', true);
-require __DIR__ . '/system/init.php';
+defined('ACCESS') or exit('Not access');
 
-$id = (int) ($_GET['id'] ?? 0);
-if ($id < 0 || (string) $id !== ($_GET['id'] ?? '0')) {
-    exit('ID không hợp lệ.');
-}
-
-function ftptab_fields(array $item, bool $is_edit): void
+function ftp_fields(array $item, bool $is_edit): void
 {
     echo '<div class="row g-2 mb-2">';
     echo '<div class="col-md-4">';
@@ -86,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
 
                 if (!$errors) {
                     setting_set_update('ftps', true);
-                    header('Location: /ftptab.php?done=' . $action);
+                    header('Location: /ftp-list.php?done=' . $action);
                     exit;
                 }
             }
@@ -115,16 +109,16 @@ require SITE_HEADER;
 <form method="post">
     <div class="card shadow-sm mb-3 small">
         <div class="card-body">
-            <?php ftptab_fields($item, $is_edit); ?>
+            <?php ftp_fields($item, $is_edit); ?>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm"><?= $is_edit ? 'Lưu' : 'Thêm' ?></button>
-                <a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Hủy</a>
+                <a class="btn btn-outline-secondary btn-sm" href="/ftp-list.php">Hủy</a>
             </div>
         </div>
     </div>
 </form>
 <?php } else { ?>
-<a class="btn btn-outline-secondary btn-sm" href="/ftptab.php">Quay lại danh sách</a>
+<a class="btn btn-outline-secondary btn-sm" href="/ftp-list.php">Quay lại danh sách</a>
 <?php } ?>
 
 <?php require SITE_FOOTER; ?>

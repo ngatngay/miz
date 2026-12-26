@@ -3,7 +3,7 @@
 define('ACCESS', true);
 require __DIR__ . '/system/init.php';
 
-$site_title = 'crontab';
+$site_title = 'cron';
 $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
 $done = (string) ($_GET['done'] ?? '');
 
@@ -18,8 +18,8 @@ if ($done === 'add') {
 }
 
 echo '<div class="d-flex align-items-center justify-content-between mb-3">';
-echo '<h1 class="h3 mb-0">Crontab</h1>';
-echo '<a class="btn btn-primary btn-sm" href="/crontab-edit.php">Thêm cron</a>';
+echo '<h1 class="h3 mb-0">Cron</h1>';
+echo '<a class="btn btn-primary btn-sm" href="/cron-add.php">Thêm cron</a>';
 echo '</div>';
 
 if (!$items) {
@@ -42,8 +42,8 @@ foreach ($items as $item) {
     }
 
     echo '<div class="d-flex gap-2">';
-    echo '<a class="btn btn-warning btn-sm" href="/crontab-edit.php?id=' . $id . '">Sửa</a>';
-    echo '<a class="btn btn-danger btn-sm" href="/crontab-delete.php?id=' . $id . '">Xóa</a>';
+    echo '<a class="btn btn-warning btn-sm" href="/cron-edit.php?id=' . $id . '">Sửa</a>';
+    echo '<a class="btn btn-danger btn-sm" href="/cron-delete.php?id=' . $id . '">Xóa</a>';
     echo '</div>';
     echo '</div>';
     echo '</div>';

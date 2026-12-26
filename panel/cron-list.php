@@ -1,7 +1,7 @@
 <?php
 
 define('ACCESS', true);
-require __DIR__ . '/system/init.php';
+require __DIR__ . '/init.php';
 
 $site_title = 'cron';
 $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();

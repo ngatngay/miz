@@ -1,7 +1,7 @@
 <?php
 
 define('ACCESS', true);
-require __DIR__ . '/system/init.php';
+require __DIR__ . '/init.php';
 
 $id = (int) ($_GET['id'] ?? 0);
 if ($id < 1 || (string) $id !== $_GET['id']) {

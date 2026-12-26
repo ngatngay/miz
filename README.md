@@ -1,10 +1,8 @@
 # Miz
 
-## Install
-
 Run as root on a fresh Ubuntu 26.04 LTS server. Miz uses PHP 8.3 by default.
-The installer creates four empty tables in `/miz-data/data.db` using PDO SQLite.
-It leaves existing JSON files untouched and never imports them.
+
+## Install
 
 ```bash
 cd /

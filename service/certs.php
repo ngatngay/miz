@@ -44,7 +44,7 @@ while (true) {
 
         // acme.sh returns 2 when renewal is not due.
         if (!in_array($cmd_code, [0, 2], true) || !miz_cert_exists($domain)) {
-            fwrite(STDERR, "ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)) . "\n");
+            echo "ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)) . "\n";
             continue;
         }
 
@@ -56,7 +56,7 @@ while (true) {
     foreach ($pending as $domain => $_) {
         $error = miz_cert_commit($domain, $previous);
         if ($error !== null) {
-            fwrite(STDERR, $error . "\n");
+            echo $error . "\n";
             $next[$domain] = time() + 3600;
         }
     }
@@ -64,7 +64,7 @@ while (true) {
     if (miz_cert_sync($active, $previous)) {
         $pending = [];
     } else {
-        fwrite(STDERR, "HAProxy certificate rollback attempted.\n");
+        echo "HAProxy certificate rollback attempted.\n";
     }
 
     if (time() - START_TIME >= 86400) {

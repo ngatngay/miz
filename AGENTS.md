@@ -7,7 +7,7 @@
 
 - Không dùng `throw` hoặc `try ... catch`. Để PHP xử lý ngoại lệ do các hàm native phát sinh.
 - Dùng `PDO::ERRMODE_SILENT` cho kết nối SQLite trong `miz.php` và gọi truy vấn trực tiếp. Chỉ kiểm tra kết quả khi cần cho nghiệp vụ. `fetchAll()` trả về `[]` khi không có bản ghi.
-- Trong CLI, dùng `echo` hoặc `fwrite(STDERR, ...)` để in thông báo, không dùng `error_log()`. Nếu lệnh không thể tiếp tục, in lỗi rồi `exit(1)`.
+- Trong CLI và service, chỉ dùng `echo` để in thông báo và lỗi, không dùng `error_log()`. Nếu lệnh không thể tiếp tục, in lỗi rồi `exit(1)`.
 - Hàm dùng chung trả về trạng thái hoặc thông báo lỗi để nơi gọi quyết định có dừng hay không. Chỉ in mỗi lỗi một lần.
 - Trong service, khi một tác vụ trả về lỗi, báo lỗi, cập nhật cờ lỗi nếu có rồi tiếp tục các tác vụ độc lập. Chỉ `exit(1)` khi cả service không thể chạy tiếp.
 - Giữ `try ... finally` khi cần dọn file tạm hoặc khôi phục `umask`. Hoàn tất dọn dẹp trước khi `exit`.
@@ -28,7 +28,7 @@ $cmd = 'apachectl configtest';
 $cmd_out = [];
 exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
 if ($cmd_code !== 0) {
-    fwrite(STDERR, "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n");
+    echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
     exit(1);
 }
 ```

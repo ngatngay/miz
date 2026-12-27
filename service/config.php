@@ -48,7 +48,7 @@ function deploy_domains(): bool
         if ($domain['mode'] === 'php' && $domain['mode_php'] !== '0'
             && !in_array($domain['mode_php'], $versions, true)
         ) {
-            fwrite(STDERR, "Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.\n");
+            echo "Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.\n";
             return false;
         }
 

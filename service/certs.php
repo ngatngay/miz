@@ -37,50 +37,51 @@ foreach (glob(MIZ_CERT_ACME_HOME . '/*.*', GLOB_ONLYDIR) as $dir) {
 }
 
 while (true) {
-    // LOAD DOMAINS
-    $groups = $DB->query(
-        "SELECT `domains` FROM `domains`
-         WHERE `status` = 'on' AND json_extract(`data`, '$.ssl_mode') = 'auto'"
-    )->fetchAll(PDO::FETCH_COLUMN);
+    $reload_start = time();
+    $previous = [];
+    $next_retry_at = [];
 
-    $domains = [];
-    foreach ($groups as $group) {
-        foreach (explode("\n", trim($group, "\n")) as $domain) {
-            if ($domain !== '' && !str_starts_with($domain, '*.')) {
-                $domains[$domain] = true;
-            }
+    $stmt = $DB->query('SELECT * FROM `domains`');
+    while ($row = $stmt->fetch()) {
+        if ($row['status'] !== 'on') {
+            continue;
         }
-    }
 
-    $retry_at = array_intersect_key($retry_at, $domains);
-    $domains = array_keys($domains);
-    $count = count($domains);
-    $i = 0;
+        $data = json_decode($row['data'], true);
+        if ($data['ssl_mode'] !== 'auto') {
+            continue;
+        }
 
-    // Reload after each 15-minute batch, including the final partial batch.
-    do {
-        $reload_start = time();
-        $previous = [];
+        foreach (explode("\n", trim($row['domains'], "\n")) as $domain) {
+            if ($domain === '' || str_starts_with($domain, '*.')) {
+                continue;
+            }
 
-        while ($i < $count && time() - $reload_start < 900) {
-            $domain = $domains[$i++];
+            if (time() - $reload_start >= 900) {
+                if ($reload) {
+                    $reload = !reload_certificates($previous);
+                }
+                $previous = [];
+                $reload_start = time();
+            }
+
             $dir = MIZ_CERT_ACME_HOME . "/{$domain}";
             $conf = "{$dir}/{$domain}.conf";
 
             // CHECK CERTIFICATE
             $action = null;
             $sync = miz_cert_exists($domain);
-            if (($retry_at[$domain] ?? 0) <= time()) {
-                if (!$sync) {
-                    $action = '--issue --standalone --httpport 18082';
-                } elseif (($config = @file_get_contents($conf)) === false) {
-                    echo "Không đọc được {$conf}\n";
-                    $retry_at[$domain] = time() + 3600;
-                } elseif (!preg_match('/^Le_NextRenewTime=([\'"]?)([0-9]+)\1\r?$/m', $config, $match)
-                    || time() >= (int) $match[2]
-                ) {
-                    $action = '--renew';
-                }
+            if (($retry_at[$domain] ?? 0) > time()) {
+                $next_retry_at[$domain] = $retry_at[$domain];
+            } elseif (!$sync) {
+                $action = '--issue --standalone --httpport 18082';
+            } elseif (($config = @file_get_contents($conf)) === false) {
+                echo "Không đọc được {$conf}\n";
+                $next_retry_at[$domain] = time() + 3600;
+            } elseif (!preg_match('/^Le_NextRenewTime=([\'"]?)([0-9]+)\1\r?$/m', $config, $match)
+                || time() >= (int) $match[2]
+            ) {
+                $action = '--renew';
             }
 
             // ISSUE / RENEW
@@ -95,7 +96,7 @@ while (true) {
                 $sync = in_array($cmd_code, [0, 2], true) && miz_cert_exists($domain);
                 if (!$sync) {
                     echo "ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)) . "\n";
-                    $retry_at[$domain] = time() + 3600;
+                    $next_retry_at[$domain] = time() + 3600;
                 }
             }
 
@@ -127,37 +128,42 @@ while (true) {
                 sleep(max(0, MIZ_CERT_ISSUE_TIME - ($issue_end - $issue_start)) + 5);
             }
         }
+    }
 
-        // RELOAD HAPROXY
-        if (!$reload) {
-            continue;
-        }
+    $retry_at = $next_retry_at;
 
-        $cmd = 'systemctl reload haproxy';
-        $cmd_out = [];
-        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-        if ($cmd_code === 0) {
-            $reload = false;
-            $previous = [];
-            continue;
-        }
-
-        // ROLLBACK
-        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
-        foreach ($previous as $path => $old) {
-            if ($old === null) {
-                unlink($path);
-            } else {
-                $error = miz_cert_write($path, $old);
-                if ($error !== null) {
-                    echo $error . "\n";
-                }
-            }
-        }
-    } while ($i < $count);
+    if ($reload) {
+        $reload = !reload_certificates($previous);
+        $previous = [];
+    }
 
     if (time() - START_TIME >= 86400) {
         exit;
     }
     sleep(300);
+}
+
+function reload_certificates(array $previous): bool
+{
+    $cmd = 'systemctl reload haproxy';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code === 0) {
+        return true;
+    }
+
+    // ROLLBACK
+    echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+    foreach ($previous as $path => $old) {
+        if ($old === null) {
+            unlink($path);
+        } else {
+            $error = miz_cert_write($path, $old);
+            if ($error !== null) {
+                echo $error . "\n";
+            }
+        }
+    }
+
+    return false;
 }

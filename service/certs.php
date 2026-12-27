@@ -9,14 +9,13 @@ define('START_TIME', time());
 require '/miz/miz.php';
 
 set_time_limit(0);
-$reload = false;
 $retry_at = [];
 
 // CLEANUP
 $cutoff = time() - 2 * MIZ_CERT_EXPIRED_DAY * 86400;
 foreach (glob(MIZ_CERT_DIR . '/9-*.pem') as $path) {
-    if (miz_cert_is_old($path, $cutoff) && unlink($path)) {
-        $reload = true;
+    if (miz_cert_is_old($path, $cutoff)) {
+        unlink($path);
     }
 }
 
@@ -37,6 +36,7 @@ foreach (glob(MIZ_CERT_ACME_HOME . '/*.*', GLOB_ONLYDIR) as $dir) {
 }
 
 while (true) {
+    $reload = false;
     $reload_start = time();
     $previous = [];
     $next_retry_at = [];
@@ -59,7 +59,8 @@ while (true) {
 
             if (time() - $reload_start >= 900) {
                 if ($reload) {
-                    $reload = !reload_certificates($previous);
+                    reload_certificates($previous);
+                    $reload = false;
                 }
                 $previous = [];
                 $reload_start = time();
@@ -133,7 +134,7 @@ while (true) {
     $retry_at = $next_retry_at;
 
     if ($reload) {
-        $reload = !reload_certificates($previous);
+        reload_certificates($previous);
         $previous = [];
     }
 
@@ -143,13 +144,13 @@ while (true) {
     sleep(300);
 }
 
-function reload_certificates(array $previous): bool
+function reload_certificates(array $previous): void
 {
     $cmd = 'systemctl reload haproxy';
     $cmd_out = [];
     exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
     if ($cmd_code === 0) {
-        return true;
+        return;
     }
 
     // ROLLBACK
@@ -164,6 +165,4 @@ function reload_certificates(array $previous): bool
             }
         }
     }
-
-    return false;
 }

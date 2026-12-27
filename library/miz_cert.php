@@ -2,6 +2,8 @@
 
 define('MIZ_CERT_ACME_HOME', '/miz-data/acme');
 define('MIZ_CERT_DIR', '/var/lib/haproxy/cert');
+define('MIZ_CERT_EXPIRED_DAY', 90);
+define('MIZ_CERT_ISSUE_TIME', 60);
 
 function miz_cert_exists(string $domain): bool
 {
@@ -31,64 +33,12 @@ function miz_cert_write(string $path, string $pem): ?string
     return null;
 }
 
-function miz_cert_commit(string $domain, array &$previous): ?string
+function miz_cert_is_old(string $path, int $cutoff): bool
 {
-    $dir = MIZ_CERT_ACME_HOME . "/{$domain}";
-    $chain = file_get_contents("{$dir}/fullchain.cer");
-    $key = file_get_contents("{$dir}/{$domain}.key");
-    if (!$chain || !$key || !openssl_x509_check_private_key($chain, $key)) {
-        return "Certificate hoặc private key không hợp lệ cho {$domain}";
+    if (is_link($path) || !is_file($path)) {
+        return false;
     }
 
-    $path = MIZ_CERT_DIR . "/9-{$domain}.pem";
-    $pem = rtrim($chain) . "\n" . $key;
-    $old = is_file($path) ? file_get_contents($path) : null;
-    if ($old === false) {
-        return "Không đọc được {$path}";
-    }
-    if ($pem !== $old) {
-        $error = miz_cert_write($path, $pem);
-        if ($error !== null) {
-            return $error;
-        }
-        $previous[$path] = $old;
-    }
-    return null;
-}
-
-function miz_cert_sync(array $active, array $previous): bool
-{
-    foreach (glob(MIZ_CERT_DIR . '/9-*.pem') as $path) {
-        $domain = substr(basename($path), 2, -4);
-        if (!isset($active[$domain])) {
-            $old = file_get_contents($path);
-            if ($old !== false && unlink($path)) {
-                $previous[$path] = $old;
-            }
-        }
-    }
-
-    if (!$previous) {
-        return true;
-    }
-
-    $cmd = 'systemctl reload haproxy';
-    $cmd_out = [];
-    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-    if ($cmd_code === 0) {
-        return true;
-    }
-
-    echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
-    foreach ($previous as $path => $old) {
-        if ($old === null) {
-            unlink($path);
-        } else {
-            $error = miz_cert_write($path, $old);
-            if ($error !== null) {
-                echo $error . "\n";
-            }
-        }
-    }
-    return false;
+    $mtime = filemtime($path);
+    return $mtime !== false && $mtime < $cutoff;
 }

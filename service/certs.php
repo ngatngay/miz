@@ -57,8 +57,6 @@ while (true) {
                 continue;
             }
 
-            reload_certificates($reload, $reload_start);
-
             $dir = MIZ_CERT_ACME_HOME . "/{$domain}";
             $conf = "{$dir}/{$domain}.conf";
             $cert = "{$dir}/fullchain.cer";
@@ -128,27 +126,24 @@ while (true) {
     $retry_at = $next_retry_at;
 
     $stopping = time() - START_TIME >= 86400;
-    reload_certificates($reload, $reload_start, $stopping);
+
+    // RELOAD HAPROXY
+    if ($reload && ($stopping || time() - $reload_start >= 900)) {
+        $cmd = 'systemctl reload haproxy';
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+
+        if ($cmd_code !== 0) {
+            echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+        } else {
+            $reload = false;
+        }
+
+        $reload_start = time();
+    }
 
     if ($stopping) {
         exit;
     }
     sleep(300);
-}
-
-function reload_certificates(bool &$reload, int &$reload_start, bool $force = false): void
-{
-    if (!$reload || (!$force && time() - $reload_start < 900)) {
-        return;
-    }
-
-    $cmd = 'systemctl reload haproxy';
-    $cmd_out = [];
-    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-    if ($cmd_code !== 0) {
-        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
-    } else {
-        $reload = false;
-    }
-    $reload_start = time();
 }

@@ -9,7 +9,6 @@ define('START_TIME', time());
 require '/miz/miz.php';
 
 set_time_limit(0);
-$retry_at = [];
 
 // CLEANUP
 $cutoff = time() - 2 * MIZ_CERT_EXPIRED_DAY * 86400;
@@ -35,10 +34,11 @@ foreach (glob(MIZ_CERT_ACME_HOME . '/*.*', GLOB_ONLYDIR) as $dir) {
     }
 }
 
+$retry_at = [];
+$reload = false;
+$reload_start = time();
+
 while (true) {
-    $reload = false;
-    $reload_start = time();
-    $previous = [];
     $next_retry_at = [];
 
     $stmt = $DB->query('SELECT * FROM `domains`');
@@ -57,24 +57,20 @@ while (true) {
                 continue;
             }
 
-            if (time() - $reload_start >= 900) {
-                if ($reload) {
-                    reload_certificates($previous);
-                    $reload = false;
-                }
-                $previous = [];
-                $reload_start = time();
-            }
+            reload_certificates($reload, $reload_start);
 
             $dir = MIZ_CERT_ACME_HOME . "/{$domain}";
             $conf = "{$dir}/{$domain}.conf";
+            $cert = "{$dir}/fullchain.cer";
+            $path = MIZ_CERT_DIR . "/9-{$domain}.pem";
 
             // CHECK CERTIFICATE
             $action = null;
-            $sync = miz_cert_exists($domain);
+            $exists = miz_cert_exists($domain);
+            $sync = false;
             if (($retry_at[$domain] ?? 0) > time()) {
                 $next_retry_at[$domain] = $retry_at[$domain];
-            } elseif (!$sync) {
+            } elseif (!$exists) {
                 $action = '--issue --standalone --httpport 18082';
             } elseif (($config = @file_get_contents($conf)) === false) {
                 echo "Không đọc được {$conf}\n";
@@ -93,34 +89,32 @@ while (true) {
                 $cmd_out = [];
                 exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
 
+                clearstatcache();
+                $exists = miz_cert_exists($domain);
                 // acme.sh returns 2 when renewal is not due.
-                $sync = in_array($cmd_code, [0, 2], true) && miz_cert_exists($domain);
-                if (!$sync) {
+                if ($cmd_code === 0 && $exists) {
+                    $sync = true;
+                } elseif ($cmd_code !== 2 || !$exists) {
                     echo "ACME {$domain} ({$cmd_code}): " . implode(' ', array_slice($cmd_out, -10)) . "\n";
                     $next_retry_at[$domain] = time() + 3600;
                 }
             }
 
             // SYNC PEM
-            if ($sync) {
-                $path = MIZ_CERT_DIR . "/9-{$domain}.pem";
-                $chain = file_get_contents("{$dir}/fullchain.cer");
+            if ($exists && ($sync || !is_file($path) || filemtime($path) < filemtime($cert))) {
+                $chain = file_get_contents($cert);
                 $key = file_get_contents("{$dir}/{$domain}.key");
-                $pem = rtrim($chain) . "\n" . $key;
-                $old = is_file($path) ? file_get_contents($path) : null;
 
-                if ($old === false) {
-                    echo "Không đọc được {$path}\n";
-                } elseif ($pem !== $old) {
-                    $error = $chain && $key && openssl_x509_check_private_key($chain, $key)
-                        ? miz_cert_write($path, $pem)
-                        : "Certificate hoặc private key không hợp lệ cho {$domain}";
+                if ($chain && $key && openssl_x509_check_private_key($chain, $key)) {
+                    $pem = rtrim($chain) . "\n" . $key;
+                    $error = miz_cert_write($path, $pem);
                     if ($error !== null) {
                         echo $error . "\n";
                     } else {
-                        $previous[$path] = $old;
                         $reload = true;
                     }
+                } else {
+                    echo "Certificate hoặc private key không hợp lệ cho {$domain}\n";
                 }
             }
 
@@ -133,36 +127,28 @@ while (true) {
 
     $retry_at = $next_retry_at;
 
-    if ($reload) {
-        reload_certificates($previous);
-        $previous = [];
-    }
+    $stopping = time() - START_TIME >= 86400;
+    reload_certificates($reload, $reload_start, $stopping);
 
-    if (time() - START_TIME >= 86400) {
+    if ($stopping) {
         exit;
     }
     sleep(300);
 }
 
-function reload_certificates(array $previous): void
+function reload_certificates(bool &$reload, int &$reload_start, bool $force = false): void
 {
-    $cmd = 'systemctl reload haproxy';
-    $cmd_out = [];
-    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-    if ($cmd_code === 0) {
+    if (!$reload || (!$force && time() - $reload_start < 900)) {
         return;
     }
 
-    // ROLLBACK
-    echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
-    foreach ($previous as $path => $old) {
-        if ($old === null) {
-            unlink($path);
-        } else {
-            $error = miz_cert_write($path, $old);
-            if ($error !== null) {
-                echo $error . "\n";
-            }
-        }
+    $cmd = 'systemctl reload haproxy';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
+    } else {
+        $reload = false;
     }
+    $reload_start = time();
 }

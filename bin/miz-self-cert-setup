@@ -95,7 +95,7 @@ function build_cert(string $domain_root, string $pem_file): ?string
 }
 
 if (count($argv) !== 2) {
-    fwrite(STDERR, "ERROR: missing arg\n");
+    echo "ERROR: missing arg\n";
     exit(1);
 }
 
@@ -103,12 +103,12 @@ $raw_domain = trim(strtolower((string) ($argv[1] ?? '')));
 $domain_root = str_starts_with($raw_domain, '*.') ? substr($raw_domain, 2) : $raw_domain;
 
 if ($domain_root === '' || str_contains($domain_root, '*')) {
-    fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+    echo "ERROR: domain không hợp lệ\n";
     exit(1);
 }
 
 if (filter_var($domain_root, FILTER_VALIDATE_IP) !== false) {
-    fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+    echo "ERROR: domain không hợp lệ\n";
     exit(1);
 }
 
@@ -116,7 +116,7 @@ $is_valid_domain = filter_var($domain_root, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_
 if (!$is_valid_domain) {
     $is_fallback_label = preg_match('/^(?!-)[a-z0-9-]+(?<!-)$/', $domain_root) === 1;
     if (!$is_fallback_label) {
-        fwrite(STDERR, "ERROR: domain không hợp lệ\n");
+        echo "ERROR: domain không hợp lệ\n";
         exit(1);
     }
 
@@ -124,7 +124,7 @@ if (!$is_valid_domain) {
 
 $cert_dir = '/miz-data/certs-self';
 if (!is_dir($cert_dir) && !mkdir($cert_dir, 0755, true) && !is_dir($cert_dir)) {
-    fwrite(STDERR, "ERROR: Khong tao duoc thu muc cert: {$cert_dir}\n");
+    echo "ERROR: Khong tao duoc thu muc cert: {$cert_dir}\n";
     exit(1);
 }
 
@@ -151,7 +151,7 @@ if (!$renew) {
 
 $error = build_cert($domain_root, $cert_file);
 if ($error !== null) {
-    fwrite(STDERR, "ERROR: " . $error . "\n");
+    echo "ERROR: " . $error . "\n";
     exit(1);
 }
 exit(0);

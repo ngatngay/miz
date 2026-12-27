@@ -36,11 +36,7 @@ function miz_cron_deploy(): ?string
 {
     global $DB;
 
-    try {
-        $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
-    } catch (PDOException $e) {
-        return 'Không đọc được dữ liệu cron.';
-    }
+    $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
 
     $lines = [];
     foreach ($items as $item) {

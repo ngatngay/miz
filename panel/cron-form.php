@@ -44,28 +44,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     if ($error !== null) {
         $errors[] = $error;
     } else {
-        try {
-            $action = $id === 0 ? 'add' : 'edit';
-            if ($id === 0) {
-                $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
-                        VALUES (:user, :expression, :cmd, :desc)';
-            } else {
-                $sql = 'UPDATE `crons` SET `user` = :user, `expression` = :expression,
-                            `cmd` = :cmd, `desc` = :desc WHERE `id` = :id';
-                $data['id'] = $id;
-            }
+        $action = $id === 0 ? 'add' : 'edit';
+        if ($id === 0) {
+            $sql = 'INSERT INTO `crons` (`user`, `expression`, `cmd`, `desc`)
+                    VALUES (:user, :expression, :cmd, :desc)';
+        } else {
+            $sql = 'UPDATE `crons` SET `user` = :user, `expression` = :expression,
+                        `cmd` = :cmd, `desc` = :desc WHERE `id` = :id';
+            $data['id'] = $id;
+        }
 
-            $stmt = $DB->prepare($sql);
-            $stmt->execute($data);
-            if (!$stmt->rowCount()) {
-                $errors[] = 'Cron không còn tồn tại.';
-            } else {
-                setting_set_update('crons', true);
-                header('Location: /cron-list.php?done=' . $action);
-                exit;
-            }
-        } catch (PDOException $e) {
-            $errors[] = 'Không lưu được cron.';
+        $stmt = $DB->prepare($sql);
+        $stmt->execute($data);
+        if (!$stmt->rowCount()) {
+            $errors[] = 'Cron không còn tồn tại.';
+        } else {
+            setting_set_update('crons', true);
+            header('Location: /cron-list.php?done=' . $action);
+            exit;
         }
     }
 

@@ -324,44 +324,37 @@ while (true) {
 
     if (setting_has_update('domains')) {
         $updated = true;
-        try {
-            if (!deploy_domains()) {
-                $error = true;
-            }
-        } catch (Throwable $e) {
-            echo "DOMAIN ERROR: {$e->getMessage()}\n";
+
+        if (!deploy_domains()) {
             $error = true;
         }
+
         setting_set_update('domains', false);
     }
 
     if (setting_has_update('ftps')) {
         $updated = true;
-        try {
-            [$ok, $output] = miz_ftp_apply();
-            if (!$ok) {
-                echo "FTP ERROR: {$output}\n";
-                $error = true;
-            }
-        } catch (Throwable $e) {
-            echo "FTP ERROR: {$e->getMessage()}\n";
+
+        [$ok, $output] = miz_ftp_apply();
+
+        if (!$ok) {
+            echo "FTP ERROR: {$output}\n";
             $error = true;
         }
+
         setting_set_update('ftps', false);
     }
 
     if (setting_has_update('crons')) {
         $updated = true;
-        try {
-            $message = miz_cron_deploy();
-            if ($message !== null) {
-                echo "CRON ERROR: {$message}\n";
-                $error = true;
-            }
-        } catch (Throwable $e) {
-            echo "CRON ERROR: {$e->getMessage()}\n";
+
+        $message = miz_cron_deploy();
+
+        if ($message !== null) {
+            echo "CRON ERROR: {$message}\n";
             $error = true;
         }
+
         setting_set_update('crons', false);
     }
 

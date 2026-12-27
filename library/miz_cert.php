@@ -79,14 +79,14 @@ function miz_cert_sync(array $active, array $previous): bool
         return true;
     }
 
-    error_log("ERROR: {$cmd}\n" . implode("\n", $cmd_out));
+    fwrite(STDERR, "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n");
     foreach ($previous as $path => $old) {
         if ($old === null) {
             unlink($path);
         } else {
             $error = miz_cert_write($path, $old);
             if ($error !== null) {
-                error_log($error);
+                fwrite(STDERR, $error . "\n");
             }
         }
     }

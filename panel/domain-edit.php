@@ -55,16 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        try {
-            $result = miz_domain_save($forms, $id);
-            if (is_int($result)) {
-                $id = $result;
-                setting_set_update('domains', true);
-            } else {
-                $errors[] = $result;
-            }
-        } catch (PDOException $e) {
-            $errors[] = 'Không lưu được domain.';
+        $result = miz_domain_save($forms, $id);
+        if (is_int($result)) {
+            $id = $result;
+            setting_set_update('domains', true);
+        } else {
+            $errors[] = $result;
         }
 
         if (!$errors) {

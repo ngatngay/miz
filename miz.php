@@ -23,6 +23,7 @@ foreach (glob(__DIR__ . '/library/*.php') as $file) {
 
 $DB = new PDO('sqlite:/miz-data/data.db', options: [
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
 ]);
 
 $DB->exec("CREATE TABLE IF NOT EXISTS `domains` (

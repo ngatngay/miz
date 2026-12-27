@@ -57,35 +57,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     }
 
     if (!$errors) {
-        try {
-            $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
-            $stmt->execute(['id' => $id, 'user' => $item['user']]);
-            if ($stmt->fetchColumn() !== false) {
-                $errors[] = 'User đã tồn tại.';
+        $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
+        $stmt->execute(['id' => $id, 'user' => $item['user']]);
+        if ($stmt->fetchColumn() !== false) {
+            $errors[] = 'User đã tồn tại.';
+        } else {
+            $action = $id === 0 ? 'add' : 'edit';
+            if ($id === 0) {
+                $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
+                    ->execute([$item['user'], $item['path'], $password]);
             } else {
-                $action = $id === 0 ? 'add' : 'edit';
-                if ($id === 0) {
-                    $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
-                        ->execute([$item['user'], $item['path'], $password]);
-                } else {
-                    $stmt = $DB->prepare(
-                        "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
-                         WHERE `id` = ?"
-                    );
-                    $stmt->execute([$item['user'], $item['path'], $password, $id]);
-                    if (!$stmt->rowCount()) {
-                        $errors[] = 'Tài khoản FTP không còn tồn tại.';
-                    }
-                }
-
-                if (!$errors) {
-                    setting_set_update('ftps', true);
-                    header('Location: /ftp-list.php?done=' . $action);
-                    exit;
+                $stmt = $DB->prepare(
+                    "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
+                     WHERE `id` = ?"
+                );
+                $stmt->execute([$item['user'], $item['path'], $password, $id]);
+                if (!$stmt->rowCount()) {
+                    $errors[] = 'Tài khoản FTP không còn tồn tại.';
                 }
             }
-        } catch (PDOException $e) {
-            $errors[] = ($e->errorInfo[1] ?? null) === 19 ? 'User đã tồn tại.' : 'Không lưu được tài khoản FTP.';
+
+            if (!$errors) {
+                setting_set_update('ftps', true);
+                header('Location: /ftp-list.php?done=' . $action);
+                exit;
+            }
         }
     }
 }

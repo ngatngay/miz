@@ -54,52 +54,50 @@ function miz_ftp_apply(): array
 {
     global $DB;
 
-    $tmp_source = null;
+    $items = $DB->query(
+        'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
+    )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+
+    $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
+
+    $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        return [false, 'Không tạo lại được ' . MIZ_FTP_USER_CONF_DIR . "\n" . implode("\n", $cmd_out)];
+    }
+
+    $virt = '';
+
+    foreach ($items as $user => $data) {
+        $dir = '/home/www/' . $data['path'];
+
+        if (!is_dir($dir)) {
+            $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                return [false, 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out)];
+            }
+        }
+
+        $conf = "local_root=" . $dir . "\n"
+            . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
+            . "virtual_use_local_privs=YES\n";
+
+        $conf_file = MIZ_FTP_USER_CONF_DIR . '/' . $user;
+
+        if (file_put_contents($conf_file, $conf) === false) {
+            return [false, 'Không ghi được ' . $conf_file];
+        }
+
+        chmod($conf_file, 0644);
+
+        $virt .= $user . "\n" . $data['password'] . "\n";
+    }
+
+    $tmp_source = @tempnam('/miz-data', 'miz-ftp-');
     try {
-        $items = $DB->query(
-            'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
-        )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
-
-        $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
-
-        $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
-        $cmd_out = [];
-        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-        if ($cmd_code !== 0) {
-            return [false, 'Không tạo lại được ' . MIZ_FTP_USER_CONF_DIR . "\n" . implode("\n", $cmd_out)];
-        }
-
-        $virt = '';
-
-        foreach ($items as $user => $data) {
-            $dir = '/home/www/' . $data['path'];
-
-            if (!is_dir($dir)) {
-                $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
-                $cmd_out = [];
-                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-                if ($cmd_code !== 0) {
-                    return [false, 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out)];
-                }
-            }
-
-            $conf = "local_root=" . $dir . "\n"
-                . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
-                . "virtual_use_local_privs=YES\n";
-
-            $conf_file = MIZ_FTP_USER_CONF_DIR . '/' . $user;
-
-            if (file_put_contents($conf_file, $conf) === false) {
-                return [false, 'Không ghi được ' . $conf_file];
-            }
-
-            chmod($conf_file, 0644);
-
-            $virt .= $user . "\n" . $data['password'] . "\n";
-        }
-
-        $tmp_source = @tempnam('/miz-data', 'miz-ftp-');
-
         if ($tmp_source === false || strpos($tmp_source, '/miz-data/') !== 0) {
             return [false, 'Không tạo được file tạm DB.'];
         }
@@ -131,49 +129,47 @@ function miz_ftp_apply(): array
         } finally {
             umask($old_umask);
         }
-
-        if ($cmd_code !== 0) {
-            return [false, 'db_load lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
-        }
-
-        clearstatcache(true, MIZ_FTP_DB_FILE);
-
-        if (!is_file(MIZ_FTP_DB_FILE) || (int) filesize(MIZ_FTP_DB_FILE) === 0) {
-            return [false, 'DB không được tạo.'];
-        }
-
-        if (!chmod(MIZ_FTP_DB_FILE, 0600)) {
-            return [false, 'Không chmod được DB.'];
-        }
-
-        $pam = "auth required pam_userdb.so db=/etc/vsftpd/virt_users\n"
-            . "account required pam_userdb.so db=/etc/vsftpd/virt_users\n";
-
-        if (file_put_contents('/etc/pam.d/vsftpd', $pam) === false) {
-            return [false, 'Không ghi được /etc/pam.d/vsftpd'];
-        }
-
-        chmod('/etc/pam.d/vsftpd', 0644);
-
-        if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
-            return [false, 'Không copy được /etc/vsftpd.conf'];
-        }
-
-        chmod('/etc/vsftpd.conf', 0644);
-
-        $cmd = 'systemctl restart vsftpd';
-        $cmd_out = [];
-        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-        if ($cmd_code !== 0) {
-            return [false, 'Restart vsftpd lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
-        }
-
-        return [true, ''];
-    } catch (PDOException $e) {
-        return [false, 'Không đọc được dữ liệu FTP.'];
     } finally {
         if (is_string($tmp_source) && is_file($tmp_source)) {
             @unlink($tmp_source);
         }
     }
+
+    if ($cmd_code !== 0) {
+        return [false, 'db_load lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
+    }
+
+    clearstatcache(true, MIZ_FTP_DB_FILE);
+
+    if (!is_file(MIZ_FTP_DB_FILE) || (int) filesize(MIZ_FTP_DB_FILE) === 0) {
+        return [false, 'DB không được tạo.'];
+    }
+
+    if (!chmod(MIZ_FTP_DB_FILE, 0600)) {
+        return [false, 'Không chmod được DB.'];
+    }
+
+    $pam = "auth required pam_userdb.so db=/etc/vsftpd/virt_users\n"
+        . "account required pam_userdb.so db=/etc/vsftpd/virt_users\n";
+
+    if (file_put_contents('/etc/pam.d/vsftpd', $pam) === false) {
+        return [false, 'Không ghi được /etc/pam.d/vsftpd'];
+    }
+
+    chmod('/etc/pam.d/vsftpd', 0644);
+
+    if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
+        return [false, 'Không copy được /etc/vsftpd.conf'];
+    }
+
+    chmod('/etc/vsftpd.conf', 0644);
+
+    $cmd = 'systemctl restart vsftpd';
+    $cmd_out = [];
+    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+    if ($cmd_code !== 0) {
+        return [false, 'Restart vsftpd lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '')];
+    }
+
+    return [true, ''];
 }

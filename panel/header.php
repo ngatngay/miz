@@ -67,6 +67,14 @@ $site_head = isset($site_head) ? $site_head : '';
 
 <?php if (setting_has_update('domains') || setting_has_update('ftps') || setting_has_update('crons')) { ?>
     <div class="alert alert-info">Đang cập nhật cấu hình...</div>
-<?php } elseif (setting_has_update_error()) { ?>
-    <div class="alert alert-danger">Cập nhật cấu hình thất bại. Xem log của miz-admin-config.service.</div>
+<?php } else { ?>
+    <?php if (setting_has_update_error('domains')) { ?>
+        <div class="alert alert-danger">Cập nhật domains thất bại. Xem log của miz-config.service.</div>
+    <?php } ?>
+    <?php if (setting_has_update_error('ftps')) { ?>
+        <div class="alert alert-danger">Cập nhật FTP thất bại. Xem log của miz-config-ftps.service.</div>
+    <?php } ?>
+    <?php if (setting_has_update_error('crons')) { ?>
+        <div class="alert alert-danger">Cập nhật cron thất bại. Xem log của miz-config-crons.service.</div>
+    <?php } ?>
 <?php } ?>

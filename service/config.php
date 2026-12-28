@@ -314,52 +314,20 @@ backend $backend_name
     return true;
 }
 
-setting_set_update('domains', true);
-setting_set_update('ftps', true);
-setting_set_update('crons', true);
+if (setting_get_update('domains') === 2) {
+    echo "Cập nhật domains bị gián đoạn.\n";
+    if (!setting_finish_update('domains', true)) {
+        exit(1);
+    }
+}
 
 while (true) {
-    $updated = false;
-    $error = false;
-
-    if (setting_has_update('domains')) {
-        $updated = true;
-
-        if (!deploy_domains()) {
-            $error = true;
+    if (setting_start_update('domains')) {
+        $error = !deploy_domains();
+        if (!setting_finish_update('domains', $error)) {
+            echo "Không lưu được kết quả cập nhật domains.\n";
+            exit(1);
         }
-
-        setting_set_update('domains', false);
-    }
-
-    if (setting_has_update('ftps')) {
-        $updated = true;
-
-        [$ok, $output] = miz_ftp_apply();
-
-        if (!$ok) {
-            echo "FTP ERROR: {$output}\n";
-            $error = true;
-        }
-
-        setting_set_update('ftps', false);
-    }
-
-    if (setting_has_update('crons')) {
-        $updated = true;
-
-        $message = miz_cron_deploy();
-
-        if ($message !== null) {
-            echo "CRON ERROR: {$message}\n";
-            $error = true;
-        }
-
-        setting_set_update('crons', false);
-    }
-
-    if ($updated) {
-        setting_set_update_error($error);
     }
 
     if (time() - START_TIME >= 86400) {

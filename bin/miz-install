@@ -90,10 +90,10 @@ echo "=== HOÀN TẤT ==="
 
 install -d -m 700 -o root -g root /miz-data/acme
 
-# php admin
-sudo cat > /etc/systemd/system/miz-admin-php-fpm.service <<EOF
+# panel
+cat > /etc/systemd/system/miz-panel.service <<EOF
 [Unit]
-Description=PHP-FPM Admin
+Description=Miz Panel
 After=network.target
 
 [Service]
@@ -111,11 +111,6 @@ StandardError=journal
 [Install]
 WantedBy=multi-user.target
 EOF
-
-sudo systemctl daemon-reload
-sudo systemctl enable miz-admin-php-fpm
-sudo systemctl restart miz-admin-php-fpm
-
 
 # ========
 
@@ -247,11 +242,11 @@ cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
 
-cat > /etc/systemd/system/miz-admin-config.service <<EOF
+cat > /etc/systemd/system/miz-config.service <<EOF
 [Unit]
-Description=MIZ Admin Config
-Requires=haproxy.service apache2.service miz-admin-php-fpm.service
-After=haproxy.service apache2.service miz-admin-php-fpm.service
+Description=Miz Config
+Requires=haproxy.service apache2.service miz-panel.service
+After=haproxy.service apache2.service miz-panel.service
 
 [Service]
 Type=exec
@@ -264,11 +259,45 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-cat > /etc/systemd/system/miz-admin-certs.service <<EOF
+cat > /etc/systemd/system/miz-config-ftps.service <<EOF
 [Unit]
-Description=MIZ Admin Certificates
-Requires=miz-admin-config.service
-After=miz-admin-config.service
+Description=Miz Config FTPs
+Requires=miz-config.service
+After=miz-config.service
+
+[Service]
+Type=exec
+Environment=MIZ_SERVICE=true
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config-ftps.php
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/miz-config-crons.service <<EOF
+[Unit]
+Description=Miz Config Crons
+Requires=miz-config.service
+After=miz-config.service
+
+[Service]
+Type=exec
+Environment=MIZ_SERVICE=true
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config-crons.php
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/miz-certs.service <<EOF
+[Unit]
+Description=Miz Certificates
+Requires=miz-config.service
+After=miz-config.service
 
 [Service]
 Type=exec
@@ -282,9 +311,17 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+miz_services=(
+    miz-panel.service
+    miz-config.service
+    miz-config-ftps.service
+    miz-config-crons.service
+    miz-certs.service
+)
+
 systemctl daemon-reload
-systemctl enable miz-admin-config.service miz-admin-certs.service
-systemctl restart miz-admin-config.service miz-admin-certs.service
+systemctl enable "${miz_services[@]}"
+systemctl restart "${miz_services[@]}"
 
 
 # ========

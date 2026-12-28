@@ -91,32 +91,77 @@ function setting_set_keepalive(int $http_keepalive): void
     )->execute([$http_keepalive]);
 }
 
-function setting_has_update(string $name): bool
+// 0: không có yêu cầu, 1: chờ cập nhật, 2: đang cập nhật.
+function setting_get_update(string $name): int
 {
     global $DB;
 
     $stmt = $DB->prepare('SELECT `value` FROM `settings` WHERE `key` = ?');
     $stmt->execute(['update_' . $name]);
 
-    return (bool) $stmt->fetchColumn();
+    return (int) $stmt->fetchColumn();
 }
 
-function setting_set_update(string $name, bool $update): void
+function setting_has_update(string $name): bool
+{
+    return setting_get_update($name) !== 0;
+}
+
+function setting_set_update(string $name, bool $update): bool
 {
     global $DB;
 
-    $DB->prepare(
+    return $DB->prepare(
         'INSERT INTO `settings` (`key`, `value`) VALUES (?, ?)
          ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`'
     )->execute(['update_' . $name, (int) $update]);
 }
 
-function setting_has_update_error(): bool
+function setting_has_update_error(string $name): bool
 {
-    return setting_has_update('error');
+    return setting_has_update('error_' . $name);
 }
 
-function setting_set_update_error(bool $error): void
+function setting_set_update_error(string $name, bool $error): bool
 {
-    setting_set_update('error', $error);
+    return setting_set_update('error_' . $name, $error);
+}
+
+function setting_start_update(string $name): bool
+{
+    global $DB;
+
+    if (setting_get_update($name) !== 1) {
+        return false;
+    }
+
+    $stmt = $DB->prepare("UPDATE `settings` SET `value` = '2' WHERE `key` = ? AND `value` = '1'");
+
+    return $stmt->execute(['update_' . $name]) && $stmt->rowCount() === 1;
+}
+
+function setting_finish_update(string $name, bool $error): bool
+{
+    global $DB;
+
+    if (!$DB->beginTransaction()) {
+        return false;
+    }
+
+    // Giữ yêu cầu mới nếu panel đã đặt lại cờ về 1 trong lúc cập nhật.
+    $stmt = $DB->prepare("UPDATE `settings` SET `value` = '0' WHERE `key` = ? AND `value` = '2'");
+    $ok = $stmt->execute(['update_' . $name]);
+    if ($ok && $stmt->rowCount() === 1) {
+        $ok = setting_set_update_error($name, $error);
+    }
+
+    if ($ok && $DB->commit()) {
+        return true;
+    }
+
+    if ($DB->inTransaction()) {
+        $DB->rollBack();
+    }
+
+    return false;
 }

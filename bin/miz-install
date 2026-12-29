@@ -7,13 +7,16 @@ source /miz/miz.sh
 # >> ADMIN PASSWD
 
 MIZ_LAMP_PWD=""
+first_install=false
+
 if [ -s /miz-data/.passwd ]; then
     MIZ_LAMP_PWD="$(cat /miz-data/.passwd)"
 fi
 
 if [ -z "$MIZ_LAMP_PWD" ]; then
-    echo "missing lamp pwd"
-    exit 1
+    MIZ_LAMP_PWD="$(shuf -r -n 12 --random-source=/dev/urandom -e {0..9} {a..z} {A..Z} | tr -d '\n')"
+    MIZ_PASSWD="$MIZ_LAMP_PWD" /miz/bin/miz-passwd
+    first_install=true
 fi
 
 # <<
@@ -334,3 +337,7 @@ echo
 
 echo "cai dat / cap nhat thanh cong!"
 echo
+
+if [ "$first_install" = true ]; then
+    echo "Admin password: $MIZ_LAMP_PWD"
+fi

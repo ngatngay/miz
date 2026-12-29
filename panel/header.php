@@ -49,6 +49,7 @@ $site_head = isset($site_head) ? $site_head : '';
       <li class="list-group-item"><a href="/file-manager/">file (www)</a></li>
       <li class="list-group-item"><a href="/file-manager-root/">file (root)</a></li>
       
+      <li class="list-group-item"><a href="/database-index.php">database</a></li>
       <li class="list-group-item"><a href="/phpmyadmin/">phpmyadmin</a></li>
       
       <li class="list-group-item"><a href="/log-html/">http logs</a></li>

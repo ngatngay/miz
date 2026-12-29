@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root."
+    exit 1
+fi
+
 source /miz/miz.sh
 
+echo 'Configuring Miz...'
 
-# >> ADMIN PASSWD
+# PHP mặc định và SQLite
+bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
+"/usr/bin/php${PHP_DEFAULT}" -r 'define("ACCESS", true); require "/miz/miz.php";'
+chmod 600 /miz-data/data.db
 
+# Mật khẩu admin
 MIZ_LAMP_PWD=""
 first_install=false
 
@@ -19,149 +29,44 @@ if [ -z "$MIZ_LAMP_PWD" ]; then
     first_install=true
 fi
 
-# <<
+# Hệ thống
+cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-zzz.conf
+sysctl --system
 
+cp -f /miz/template/systemd-journald.conf /etc/systemd/journald.conf
+systemctl restart systemd-journald
 
-# >> INSTALL PKG
+cp -r /miz/template/fish/* /etc/fish/
+chsh -s /usr/bin/fish root
+update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
+update-alternatives --set vi /usr/bin/nvim
 
-echo
-echo
-
-#php_start
-curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
-dpkg -i /tmp/debsuryorg-archive-keyring.deb
-sh -c 'echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list'
-#php_end
-
-# add-apt-repository -n -y ppa:vbernat/haproxy-3.2
-
-apt-get update --yes
-apt-get install --yes --no-upgrade haproxy apache2 libapache2-mod-xsendfile ssl-cert wrk goaccess \
-    $(/miz/bin/miz-php-install "$PHP_DEFAULT") \
-    mariadb-server \
-    vsftpd
-
-# <<
-
-
-echo "config-ing..."
-
-
-# ========
-
-bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
-"/usr/bin/php${PHP_DEFAULT}" -r 'define("ACCESS", true); require "/miz/miz.php";'
-chmod 600 /miz-data/data.db
-echo
-echo '>>'
-echo
-
-#user
-echo "=== BẮT ĐẦU XỬ LÝ USER ==="
-
-mkdir -p "/home/www"
-chown "www:www" "/home/www"
-
-mkdir -p "/miz-data/app"
-
-mkdir -p "/miz-data/app/file-manager"
-if [ ! -s "/miz-data/app/file-manager/index.php" ]; then
-    unzip -oq /miz-data/app/file-manager-php.zip -d "/miz-data/app/file-manager"
-fi
-
-mkdir -p "/miz-data/app/phpmyadmin"
-if [ ! -s "/miz-data/app/phpmyadmin/index.php" ]; then
-    rm -rf "/miz-data/app/phpMyAdmin-"* "/miz-data/app/phpmyadmin"
-    unzip -oq /miz-data/app/phpmyadmin.zip -d "/miz-data/app"
-    mv "/miz-data/app/phpMyAdmin-"* "/miz-data/app/phpmyadmin"
-    cp /miz/template/phpmyadmin.config.php "/miz-data/app/phpmyadmin/config.inc.php"
-fi
-
-chmod 711 /miz-data/app
-chown root:root /miz-data/app
-
-chown -R www:www /miz-data/app/*
-
-mkdir -p "/home/www/web"
-chown www:www "/home/www/web"
-
-chmod 711 /home
-chmod 750 /home/www
-
-echo "=== HOÀN TẤT ==="
-# user
-
-install -d -m 700 -o root -g root /miz-data/acme
-
-# panel
-cat > /etc/systemd/system/miz-panel.service <<EOF
-[Unit]
-Description=Miz Panel
-After=network.target
-
-[Service]
-Type=simple
-ExecStart=/usr/sbin/php-fpm${PHP_DEFAULT} --allow-to-run-as-root --fpm-config /miz/template/php-fpm-pool-admin.conf --nodaemonize
-Restart=always
-RestartSec=2
-
-User=root
-Group=root
-
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-# ========
-
-
-mkdir -p /var/lib/php/sessions
-chown root:root /var/lib/php/sessions
-chmod 1733 /var/lib/php/sessions
-
-rm -rf /var/lib/php/opcaches
-mkdir -p /var/lib/php/opcaches
-chown www:www /var/lib/php/opcaches
-chmod 700 /var/lib/php/opcaches
-
+# PHP-FPM
 phpdismod -v ALL -s fpm ffi
 phpenmod -v ALL -s ALL sysvshm sysvmsg sysvsem msgpack imagick imap mcrypt opcache xmlrpc
 
-# php
 for p in $(miz_php_list); do
-    # config
-    cp -f /miz/template/php-cli.ini /etc/php/${p}/cli/conf.d/z-nightmare.ini
-    cp -f /miz/template/php.ini /etc/php/${p}/fpm/conf.d/z-nightmare.ini
+    cp -f /miz/template/php-cli.ini "/etc/php/$p/cli/conf.d/z-nightmare.ini"
+    cp -f /miz/template/php.ini "/etc/php/$p/fpm/conf.d/z-nightmare.ini"
 
-    #pool
     pool_dir=/etc/php/${p}/fpm/pool.d
-    rm -f ${pool_dir}/*
+    rm -f "${pool_dir:?}"/*
 
     export tpl_php=$p
     export php=$p
 
-    envsubst < /miz/template/php-fpm.conf > /etc/php/$p/fpm/php-fpm.conf
-    envsubst < /miz/template/php-fpm-pool-default.conf > $pool_dir/www.conf
+    envsubst < /miz/template/php-fpm.conf > "/etc/php/$p/fpm/php-fpm.conf"
+    envsubst < /miz/template/php-fpm-pool-default.conf > "$pool_dir/www.conf"
 done
 
 for p in $(miz_php_list); do
-    systemctl reload php${p}-fpm
+    systemctl reload "php${p}-fpm"
 done
 
-
-# ========
-
-# APACHE
-
-#create for panel
+# Apache
 printf '%s\n' "$MIZ_LAMP_PWD" | htpasswd -ic /miz-data/.htpasswd admin
 chmod 644 /miz-data/.htpasswd
 
-
-# service
 cat > /etc/apache2/ports.conf <<'EOL'
 Listen 18080
 Listen 18081
@@ -182,17 +87,14 @@ envsubst '$PHP_DEFAULT' < /miz/template/apache-vhost-default.conf > /etc/apache2
 a2dissite '*' >/dev/null
 a2ensite '*' >/dev/null
 
-apachectl configtest && systemctl restart apache2
+apachectl configtest
+systemctl restart apache2
 
-# cron
-miz_cron_add miz-lamp-gen-stats
+# Fail2ban cần log của Apache
+cp -r /miz/template/fail2ban/. /etc/fail2ban/
+systemctl restart fail2ban
 
-
-# ========
-
-
-# mysql
-
+# MariaDB
 ROOT_PASS="$MIZ_LAMP_PWD"
 ESCAPED_PASS=$(printf '%s' "$ROOT_PASS" | sed "s/'/''/g")
 
@@ -221,29 +123,55 @@ DELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '1
 FLUSH PRIVILEGES;
 EOF
 
-# <<
+if [ ! -f /miz-data/app/phpmyadmin/config.inc.php ]; then
+    cp /miz/template/phpmyadmin.config.php /miz-data/app/phpmyadmin/config.inc.php
+    chown www:www /miz-data/app/phpmyadmin/config.inc.php
+fi
 
-
-# setup
-
-install -d -m 700 -o haproxy -g haproxy /var/lib/haproxy/cert
-
+# HAProxy
 CERT=/var/lib/haproxy/cert/0.pem
+if [ ! -s "$CERT" ]; then
+    cert_tmp=$(mktemp -d)
+    trap 'rm -rf "$cert_tmp"' EXIT
+    openssl req -x509 -newkey rsa:2048 -nodes \
+        -keyout "$cert_tmp/key" \
+        -out "$cert_tmp/crt" \
+        -days 36500 \
+        -subj "/CN=localhost"
 
-openssl req -x509 -newkey rsa:2048 -nodes \
-    -keyout /tmp/miz_lamp_cert.key \
-    -out /tmp/miz_lamp_cert.crt \
-    -days 36500 \
-    -subj "/CN=localhost"
-
-cat /tmp/miz_lamp_cert.crt /tmp/miz_lamp_cert.key > "$CERT"
-chown haproxy:haproxy "$CERT"
-chmod 600 "$CERT"
-
+    cat "$cert_tmp/crt" "$cert_tmp/key" > "$cert_tmp/0.pem"
+    chown haproxy:haproxy "$cert_tmp/0.pem"
+    chmod 600 "$cert_tmp/0.pem"
+    mv "$cert_tmp/0.pem" "$CERT"
+fi
 
 cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
+# Cron
+miz_cron_add miz-lamp-gen-stats
+
+# Systemd
+cat > /etc/systemd/system/miz-panel.service <<EOF
+[Unit]
+Description=Miz Panel
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/php-fpm${PHP_DEFAULT} --allow-to-run-as-root --fpm-config /miz/template/php-fpm-pool-admin.conf --nodaemonize
+Restart=always
+RestartSec=2
+
+User=root
+Group=root
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
 cat > /etc/systemd/system/miz-config.service <<EOF
 [Unit]
@@ -326,18 +254,7 @@ systemctl daemon-reload
 systemctl enable "${miz_services[@]}"
 systemctl restart "${miz_services[@]}"
 
-
-# ========
-
-
-echo
-echo
-echo '>>'
-echo
-
-echo "cai dat / cap nhat thanh cong!"
-echo
-
+echo 'Miz configured successfully.'
 if [ "$first_install" = true ]; then
     echo "Admin password: $MIZ_LAMP_PWD"
 fi

@@ -20,10 +20,13 @@ echo 'Installing Miz...'
 apt-get update --yes
 apt-get install --yes --no-upgrade \
     sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs whiptail \
-    lsb-release ca-certificates openssl curl db-util \
+    lsb-release ca-certificates openssl curl \
+    db-util \
     git tmux fish neovim zoxide ripgrep jq strace direnv zip unzip socat netcat-openbsd \
     python3 python3-dev python3-venv python3-pip python3-full python-is-python3 \
-    gcc libaugeas-dev fail2ban libarchive-tools p7zip-full wget shellcheck
+    gcc libaugeas-dev \
+    fail2ban \
+    libarchive-tools p7zip-full wget shellcheck
 
 pip install ps_mem --break-system-packages
 
@@ -33,11 +36,10 @@ dpkg -i /tmp/debsuryorg-archive-keyring.deb
 echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list
 
 apt-get update --yes
-php_packages=$(/miz/bin/miz-php-install "$PHP_DEFAULT")
-read -r -a packages <<< "$php_packages"
-apt-get install --yes --no-upgrade \
-    haproxy apache2 libapache2-mod-xsendfile ssl-cert wrk goaccess \
-    "${packages[@]}" mariadb-server vsftpd
+apt-get install --yes --no-upgrade haproxy apache2 libapache2-mod-xsendfile ssl-cert wrk goaccess \
+    $(/miz/bin/miz-php-install "$PHP_DEFAULT") \
+    mariadb-server \
+    vsftpd
 
 # User
 if id www &>/dev/null; then
@@ -55,19 +57,36 @@ fi
 usermod -aG www,miz-admin www-data
 
 # Thư mục và phân quyền
-mkdir -p /miz-data/app /miz-data/domains /var/log/apache2-stats
-chmod 750 /miz /miz-data
-chown miz-admin:miz-admin /miz /miz-data
+chmod 750 /miz
+chown miz-admin:miz-admin /miz
 
+mkdir -p /miz-data
+chmod 750 /miz-data
+chown miz-admin:miz-admin /miz-data
+
+mkdir -p /miz-data/app
 chmod 711 /miz-data/app
 chown root:root /miz-data/app
-install -d -m 700 -o root -g root /miz-data/acme
-install -d -m 700 -o haproxy -g haproxy /var/lib/haproxy/cert
 
-mkdir -p /home/www/web
-chown www:www /home/www /home/www/web
+mkdir -p /miz-data/domains
+
+mkdir -p /miz-data/acme
+chmod 700 /miz-data/acme
+chown root:root /miz-data/acme
+
+mkdir -p /var/log/apache2-stats
+
+mkdir -p /var/lib/haproxy/cert
+chmod 700 /var/lib/haproxy/cert
+chown haproxy:haproxy /var/lib/haproxy/cert
+
+mkdir -p /home/www
+chown www:www /home/www
 chmod 711 /home
 chmod 750 /home/www
+
+mkdir -p /home/www/web
+chown www:www /home/www/web
 
 mkdir -p /var/lib/php/sessions
 chown root:root /var/lib/php/sessions

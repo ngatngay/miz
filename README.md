@@ -4,7 +4,7 @@ manager easy
 
 ## Requirement
 
-- ubuntu 26.04 LTS
+- ubuntu 26.04 lts
 - `root` user
 
 ## Install

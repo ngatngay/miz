@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PWD_FILE=/miz-data/.pwd
+PWD_FILE=/miz-data/.passwd
 
 OLD_PWD=""
 if [ -e "$PWD_FILE" ]; then

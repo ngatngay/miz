@@ -7,8 +7,8 @@ source /miz/miz.sh
 # >> ADMIN PASSWD
 
 MIZ_LAMP_PWD=""
-if [ -s /miz-data/.pwd ]; then
-    MIZ_LAMP_PWD="$(cat /miz-data/.pwd)"
+if [ -s /miz-data/.passwd ]; then
+    MIZ_LAMP_PWD="$(cat /miz-data/.passwd)"
 fi
 
 if [ -z "$MIZ_LAMP_PWD" ]; then

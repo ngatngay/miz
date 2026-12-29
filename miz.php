@@ -26,6 +26,7 @@ $DB = new PDO('sqlite:/miz-data/data.db', options: [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
 ]);
 $DB->exec('PRAGMA journal_mode = WAL');
+$DB->exec('PRAGMA foreign_keys = ON');
 
 $DB->exec("CREATE TABLE IF NOT EXISTS `domains` (
     `id` INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,3 +57,22 @@ $DB->exec("CREATE TABLE IF NOT EXISTS `ftps` (
     `password` TEXT NOT NULL,
     `path` TEXT NOT NULL DEFAULT ''
 )");
+
+$DB->exec("CREATE TABLE IF NOT EXISTS `database_users` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `user` TEXT NOT NULL UNIQUE CHECK (`user` GLOB 'db_?*'),
+    `password` TEXT NOT NULL
+)");
+
+$DB->exec("CREATE TABLE IF NOT EXISTS `databases` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+    `name` TEXT NOT NULL UNIQUE CHECK (`name` GLOB 'db_?*')
+)");
+
+$DB->exec("CREATE TABLE IF NOT EXISTS `database_grants` (
+    `user_id` INTEGER NOT NULL REFERENCES `database_users` (`id`) ON DELETE CASCADE,
+    `database_id` INTEGER NOT NULL REFERENCES `databases` (`id`) ON DELETE CASCADE,
+    PRIMARY KEY (`user_id`, `database_id`)
+)");
+
+$DB->exec("CREATE INDEX IF NOT EXISTS `database_grants_database_id` ON `database_grants` (`database_id`)");

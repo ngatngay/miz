@@ -1,56 +1,38 @@
 <?php
 
-$database_page = 'Databases';
-require __DIR__ . '/database-index.php';
+require __DIR__ . '/database-init.php';
 
-$action = isset($_GET['delete']) ? 'delete' : (isset($_GET['edit']) ? 'edit' : 'add');
-$error = '';
-$current = '';
-$name = '';
-
-if ($action !== 'add') {
-    $id = filter_var($_GET[$action], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $stmt = $DB->prepare('SELECT `name` FROM `databases` WHERE `id` = ?');
-    $stmt->execute([$id]);
-    $current = $stmt->fetchColumn();
-    $stmt->closeCursor();
-    if ($current === false) {
-        $error = 'Database không tồn tại.';
-    } else {
-        $name = substr($current, 3);
-    }
-}
+[$action, $id, $current] = miz_database_form_target('SELECT `name` FROM `databases` WHERE `id` = ?');
+$error = $current === false ? 'Database không tồn tại.' : '';
+$name = $current === false ? '' : substr($current, strlen(MIZ_DATABASE_PREFIX));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
     if ($action === 'delete') {
         $stmt = $DB->prepare('DELETE FROM `databases` WHERE `id` = ?');
         $params = [$id];
     } else {
-        $name = is_string($_POST['name'] ?? null) ? trim($_POST['name']) : '';
-        if (!preg_match('/^[a-zA-Z0-9_]+$/D', $name)) {
+        $name = miz_database_post_name('name');
+        if (!miz_database_valid_name($name)) {
             $error = 'Tên database chỉ được chứa chữ cái không dấu, chữ số và dấu gạch dưới.';
         } elseif ($action === 'add') {
             $stmt = $DB->prepare('INSERT INTO `databases` (`name`) VALUES (?)');
-            $params = ['db_' . $name];
+            $params = [MIZ_DATABASE_PREFIX . $name];
         } else {
             $stmt = $DB->prepare('UPDATE `databases` SET `name` = ? WHERE `id` = ?');
-            $params = ['db_' . $name, $id];
+            $params = [MIZ_DATABASE_PREFIX . $name, $id];
         }
     }
 
     if ($error === '') {
-        if (!$stmt->execute($params)) {
-            $error = $stmt->errorCode() === '23000' ? 'Database đã tồn tại.' : 'Không thể lưu thay đổi.';
-        } elseif ($stmt->rowCount() === 0) {
-            $error = 'Database không còn tồn tại.';
-        } else {
+        $error = miz_database_change($stmt, $params, 'Database');
+        if ($error === '') {
             header('Location: /database-list.php?done=' . $action);
             exit;
         }
     }
 }
 
-database_header($error);
+miz_database_header('Databases', $error);
 ?>
 
 <?php if ($current === false) { ?>
@@ -69,7 +51,7 @@ database_header($error);
         <div class="col-md">
             <label class="form-label" for="name">Name</label>
             <div class="input-group input-group-sm">
-                <span class="input-group-text">db_</span>
+                <span class="input-group-text"><?= MIZ_DATABASE_PREFIX ?></span>
                 <input class="form-control" id="name" name="name" value="<?= e($name) ?>" required>
             </div>
         </div>
@@ -85,7 +67,7 @@ database_header($error);
 
 <?php
 if ($action === 'add') {
-    database_items($DB->query('SELECT `id`, `name` FROM `databases` ORDER BY `name`'), 'Chưa có database nào.');
+    miz_database_items(miz_database_list(), 'Chưa có database nào.');
 }
 
 require SITE_FOOTER;

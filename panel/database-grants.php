@@ -1,7 +1,6 @@
 <?php
 
-$database_page = 'Grants';
-require __DIR__ . '/database-index.php';
+require __DIR__ . '/database-init.php';
 
 $user = '';
 $database = '';
@@ -10,8 +9,8 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'add') {
-        $user = is_string($_POST['user'] ?? null) ? trim($_POST['user']) : '';
-        $database = is_string($_POST['database'] ?? null) ? trim($_POST['database']) : '';
+        $user = miz_database_post_name('user');
+        $database = miz_database_post_name('database');
         $stmt = $DB->prepare(
             'SELECT (SELECT `id` FROM `database_users` WHERE `user` = ?) AS `user_id`,
                     (SELECT `id` FROM `databases` WHERE `name` = ?) AS `database_id`'
@@ -60,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-database_header($error);
+miz_database_header('Grants', $error);
 ?>
 
 <form method="post" class="card card-body mb-3 small">
@@ -70,10 +69,7 @@ database_header($error);
             <input class="form-control form-control-sm" type="text" name="user" id="user" list="users"
                 placeholder="Tìm tài khoản..." value="<?= e($user) ?>" required>
             <datalist id="users">
-                <?php $users = $DB->query('SELECT `user` FROM `database_users` ORDER BY `user`'); ?>
-                <?php while ($item = $users->fetch()) { ?>
-                <option value="<?= e($item['user']) ?>"></option>
-                <?php } ?>
+                <?php miz_database_options(miz_database_users()); ?>
             </datalist>
         </div>
         <div class="col-md">
@@ -81,10 +77,7 @@ database_header($error);
             <input class="form-control form-control-sm" type="text" name="database" id="database" list="databases"
                 placeholder="Tìm database..." value="<?= e($database) ?>" required>
             <datalist id="databases">
-                <?php $databases = $DB->query('SELECT `name` FROM `databases` ORDER BY `name`'); ?>
-                <?php while ($item = $databases->fetch()) { ?>
-                <option value="<?= e($item['name']) ?>"></option>
-                <?php } ?>
+                <?php miz_database_options(miz_database_list()); ?>
             </datalist>
         </div>
         <div class="col-md-auto">

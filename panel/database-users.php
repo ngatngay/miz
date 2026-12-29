@@ -1,61 +1,43 @@
 <?php
 
-$database_page = 'Users';
-require __DIR__ . '/database-index.php';
+require __DIR__ . '/database-init.php';
 
-$action = isset($_GET['delete']) ? 'delete' : (isset($_GET['edit']) ? 'edit' : 'add');
-$error = '';
-$current = '';
-$user = '';
-
-if ($action !== 'add') {
-    $id = filter_var($_GET[$action], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $stmt = $DB->prepare('SELECT `user` FROM `database_users` WHERE `id` = ?');
-    $stmt->execute([$id]);
-    $current = $stmt->fetchColumn();
-    $stmt->closeCursor();
-    if ($current === false) {
-        $error = 'Tài khoản không tồn tại.';
-    } else {
-        $user = substr($current, 3);
-    }
-}
+[$action, $id, $current] = miz_database_form_target('SELECT `user` FROM `database_users` WHERE `id` = ?');
+$error = $current === false ? 'Tài khoản không tồn tại.' : '';
+$user = $current === false ? '' : substr($current, strlen(MIZ_DATABASE_PREFIX));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
     if ($action === 'delete') {
         $stmt = $DB->prepare('DELETE FROM `database_users` WHERE `id` = ?');
         $params = [$id];
     } else {
-        $user = is_string($_POST['user'] ?? null) ? trim($_POST['user']) : '';
+        $user = miz_database_post_name('user');
         $password = $_POST['password'] ?? '';
-        if (!preg_match('/^[a-zA-Z0-9_]+$/D', $user)) {
+        if (!miz_database_valid_name($user)) {
             $error = 'Tên tài khoản chỉ được chứa chữ cái không dấu, chữ số và dấu gạch dưới.';
         } elseif (!is_string($password) || ($action === 'add' && $password === '') || str_contains($password, "\0")) {
             $error = 'Mật khẩu không hợp lệ.';
         } elseif ($action === 'add') {
             $stmt = $DB->prepare('INSERT INTO `database_users` (`user`, `password`) VALUES (?, ?)');
-            $params = ['db_' . $user, $password];
+            $params = [MIZ_DATABASE_PREFIX . $user, $password];
         } else {
             $stmt = $DB->prepare(
                 "UPDATE `database_users` SET `user` = ?, `password` = COALESCE(NULLIF(?, ''), `password`) WHERE `id` = ?"
             );
-            $params = ['db_' . $user, $password, $id];
+            $params = [MIZ_DATABASE_PREFIX . $user, $password, $id];
         }
     }
 
     if ($error === '') {
-        if (!$stmt->execute($params)) {
-            $error = $stmt->errorCode() === '23000' ? 'Tài khoản đã tồn tại.' : 'Không thể lưu thay đổi.';
-        } elseif ($stmt->rowCount() === 0) {
-            $error = 'Tài khoản không còn tồn tại.';
-        } else {
+        $error = miz_database_change($stmt, $params, 'Tài khoản');
+        if ($error === '') {
             header('Location: /database-users.php?done=' . $action);
             exit;
         }
     }
 }
 
-database_header($error);
+miz_database_header('Users', $error);
 ?>
 
 <?php if ($current === false) { ?>
@@ -74,7 +56,7 @@ database_header($error);
         <div class="col-md">
             <label class="form-label" for="user">User</label>
             <div class="input-group input-group-sm">
-                <span class="input-group-text">db_</span>
+                <span class="input-group-text"><?= MIZ_DATABASE_PREFIX ?></span>
                 <input class="form-control" id="user" name="user" value="<?= e($user) ?>" required>
             </div>
         </div>
@@ -95,7 +77,7 @@ database_header($error);
 
 <?php
 if ($action === 'add') {
-    database_items($DB->query('SELECT `id`, `user` AS `name` FROM `database_users` ORDER BY `user`'), 'Chưa có tài khoản nào.');
+    miz_database_items(miz_database_users(), 'Chưa có tài khoản nào.');
 }
 
 require SITE_FOOTER;

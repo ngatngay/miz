@@ -157,7 +157,7 @@ done
 # APACHE
 
 #create for panel
-htpasswd -bc /miz-data/.htpasswd admin "$MIZ_LAMP_PWD"
+printf '%s\n' "$MIZ_LAMP_PWD" | htpasswd -ic /miz-data/.htpasswd admin
 chmod 644 /miz-data/.htpasswd
 
 

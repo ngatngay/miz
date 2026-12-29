@@ -28,6 +28,12 @@ if (( ${#password} < 8 )); then
     exit 1
 fi
 
+LC_ALL=C
+if [[ ! "$password" =~ ^[a-zA-Z0-9]+$ ]]; then
+    echo "Password must contain only letters and numbers (a-z, A-Z, 0-9)."
+    exit 1
+fi
+
 if [ -e "$PASSWD_FILE" ]; then
     chattr -i "$PASSWD_FILE" 2>/dev/null || true
 fi

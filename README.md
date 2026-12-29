@@ -1,4 +1,4 @@
-# Miz
+# MIZ
 
 manager easy
 

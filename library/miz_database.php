@@ -1,0 +1,134 @@
+<?php
+
+define('MIZ_DATABASE_PREFIX', 'db_');
+
+function miz_database_users(): PDOStatement
+{
+    global $DB;
+
+    return $DB->query('SELECT `id`, `user` AS `name` FROM `database_users` ORDER BY `user`');
+}
+
+function miz_database_list(): PDOStatement
+{
+    global $DB;
+
+    return $DB->query('SELECT `id`, `name` FROM `databases` ORDER BY `name`');
+}
+
+function miz_database_form_target(string $sql): array
+{
+    global $DB;
+
+    if (isset($_GET['delete'])) {
+        $action = 'delete';
+    } elseif (isset($_GET['edit'])) {
+        $action = 'edit';
+    } else {
+        return ['add', 0, ''];
+    }
+
+    $id = filter_var($_GET[$action], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($id === false) {
+        return [$action, 0, false];
+    }
+
+    $stmt = $DB->prepare($sql);
+    $stmt->execute([$id]);
+
+    return [$action, $id, $stmt->fetchColumn()];
+}
+
+function miz_database_post_name(string $field): string
+{
+    return is_string($_POST[$field] ?? null) ? trim($_POST[$field]) : '';
+}
+
+function miz_database_valid_name(string $name): bool
+{
+    return preg_match('/^[a-zA-Z0-9_]+$/D', $name) === 1;
+}
+
+function miz_database_change(PDOStatement $stmt, array $params, string $label): string
+{
+    if (!$stmt->execute($params)) {
+        return $stmt->errorCode() === '23000' ? "$label đã tồn tại." : 'Không thể lưu thay đổi.';
+    }
+    if (!$stmt->rowCount()) {
+        return "$label không còn tồn tại.";
+    }
+
+    return '';
+}
+
+function miz_database_header(string $site_title, string $error = ''): void
+{
+    $database_pages = [
+        'Users' => ['/database-users.php', 'Quản lý tài khoản'],
+        'Databases' => ['/database-list.php', 'Quản lý database'],
+        'Grants' => ['/database-grants.php', 'Quản lý quyền truy cập'],
+    ];
+    require SITE_HEADER;
+    ?>
+    <h1 class="h4 mb-3">Database</h1>
+    <div class="small text-body-secondary mb-3">Cấu hình chỉ lưu trong miz, chưa áp dụng vào MariaDB.</div>
+
+    <?php if ($site_title === 'Database') { ?>
+    <div class="list-group">
+        <?php foreach ($database_pages as $title => [$url, $description]) { ?>
+        <a class="list-group-item list-group-item-action" href="<?= e($url) ?>">
+            <strong><?= e($title) ?></strong>
+            <div class="small text-body-secondary"><?= e($description) ?></div>
+        </a>
+        <?php } ?>
+    </div>
+    <?php } else { ?>
+    <nav class="d-flex gap-2 mb-3" aria-label="Database">
+        <?php foreach ($database_pages as $title => [$url]) { ?>
+        <a class="btn btn-sm btn-outline-primary<?= $site_title === $title ? ' active' : '' ?>"
+            href="<?= e($url) ?>"><?= e($title) ?></a>
+        <?php } ?>
+    </nav>
+    <?php } ?>
+
+    <?php if ($error !== '') { ?>
+    <div class="alert alert-danger"><?= e($error) ?></div>
+    <?php } elseif (isset($_GET['done'])) {
+        $message = match ($_GET['done']) {
+            'add' => $site_title === 'Grants' ? 'Đã thêm quyền.' : 'Thêm thành công!',
+            'edit' => 'Sửa thành công!',
+            'delete' => $site_title === 'Grants' ? 'Đã thu hồi quyền.' : 'Xoá thành công!',
+            default => '',
+        };
+        if ($message !== '') {
+            t_success($message);
+        }
+    }
+}
+
+function miz_database_items(PDOStatement $items, string $empty_message): void
+{
+    $item = $items->fetch();
+    if (!$item) {
+        echo '<div class="alert alert-info">' . e($empty_message) . '</div>';
+        return;
+    }
+    ?>
+    <div class="list-group small">
+        <?php do { ?>
+        <div class="list-group-item d-flex gap-2 align-items-center">
+            <span class="font-monospace text-break me-auto"><?= e($item['name']) ?></span>
+            <a class="btn btn-sm btn-warning" href="?edit=<?= $item['id'] ?>">Sửa</a>
+            <a class="btn btn-sm btn-danger" href="?delete=<?= $item['id'] ?>">Xoá</a>
+        </div>
+        <?php } while ($item = $items->fetch()); ?>
+    </div>
+    <?php
+}
+
+function miz_database_options(PDOStatement $items): void
+{
+    while ($item = $items->fetch()) {
+        echo '<option value="' . e($item['name']) . '"></option>';
+    }
+}

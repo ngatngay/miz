@@ -1,12 +1,15 @@
 # Miz
 
-- PHP 8.3, SQLite.
-- Chỉ commit hoặc push khi người dùng yêu cầu rõ ràng.
+- Chỉ hỗ trợ Ubuntu 26.04 LTS, không cần fallback.
+- Miz chạy bằng root (UID 0); website chạy bằng user `www`.
+- PHP mặc định 8.3, SQLite.
+- Không tự động commit, push hoặc tạo PR. Chỉ thực hiện khi người dùng yêu cầu hoặc cho phép rõ ràng.
 
 ## Xử lý lỗi trong PHP
 
 - Không dùng `throw` hoặc `try ... catch`. Để PHP xử lý ngoại lệ do các hàm native phát sinh.
 - Dùng `PDO::ERRMODE_SILENT` cho kết nối SQLite trong `miz.php` và gọi truy vấn trực tiếp. Chỉ kiểm tra kết quả khi cần cho nghiệp vụ. `fetchAll()` trả về `[]` khi không có bản ghi.
+- Khi xử lý dữ liệu lớn, dùng `while` + `fetch()` thay vì `fetchAll()`.
 - Trong CLI và service, chỉ dùng `echo` để in thông báo và lỗi, không dùng `error_log()`. Nếu lệnh không thể tiếp tục, in lỗi rồi `exit(1)`.
 - Hàm dùng chung trả về trạng thái hoặc thông báo lỗi để nơi gọi quyết định có dừng hay không. Chỉ in mỗi lỗi một lần.
 - Trong service, khi một tác vụ trả về lỗi, báo lỗi, cập nhật cờ lỗi nếu có rồi tiếp tục các tác vụ độc lập. Chỉ `exit(1)` khi cả service không thể chạy tiếp.

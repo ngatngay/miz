@@ -10,10 +10,8 @@ source /miz/miz.sh
 
 echo 'Configuring Miz...'
 
-# PHP mặc định và SQLite
+# PHP mặc định
 bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
-"/usr/bin/php${PHP_DEFAULT}" -r 'define("ACCESS", true); require "/miz/miz.php";'
-chmod 600 /miz-data/data.db
 
 # Mật khẩu admin
 MIZ_LAMP_PWD=""

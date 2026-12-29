@@ -1,37 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PWD_FILE=/miz-data/.passwd
-
-OLD_PWD=""
-if [ -e "$PWD_FILE" ]; then
-    chattr -i "$PWD_FILE" 2>/dev/null || true
-    OLD_PWD="$(cat "$PWD_FILE")"
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root."
+    exit 1
 fi
 
-while true; do
-    if [ -n "$OLD_PWD" ]; then
-        read -r -s -p "Nhap mat khau quan tri (Enter de giu nguyen password cu): " pwd_input
-    else
-        read -r -s -p "Nhap mat khau quan tri (toi thieu 6 ky tu): " pwd_input
-    fi
+PASSWD_FILE=/miz-data/.passwd
+
+if [[ -v MIZ_PASSWD ]]; then
+    password="$MIZ_PASSWD"
+else
+    IFS= read -r -s -p "New password: " password
     echo
 
-    if [ -z "$pwd_input" ] && [ -n "$OLD_PWD" ]; then
-        new_pwd="$OLD_PWD"
-        break
-    elif [ "${#pwd_input}" -ge 6 ]; then
-        new_pwd="$pwd_input"
-        break
-    else
-        echo "Mat khau phai co it nhat 6 ky tu. Vui long nhap lai."
+    IFS= read -r -s -p "Retype new password: " confirm
+    echo
+
+    if [[ "$password" != "$confirm" ]]; then
+        echo "Passwords do not match."
+        exit 1
     fi
-done
-
-echo "$new_pwd" > "$PWD_FILE"
-chmod 600 "$PWD_FILE"
-chown miz-admin:miz-admin "$PWD_FILE"
-
-if ! chattr +i "$PWD_FILE" 2>/dev/null; then
-    echo "[!] Canh bao: khong the dat immutable cho $PWD_FILE" >&2
 fi
+
+if (( ${#password} < 8 )); then
+    echo "Password must be at least 8 characters."
+    exit 1
+fi
+
+if [ -e "$PASSWD_FILE" ]; then
+    chattr -i "$PASSWD_FILE" 2>/dev/null || true
+fi
+
+umask 077
+
+printf '%s\n' "$password" > "$PASSWD_FILE"
+
+chmod 600 "$PASSWD_FILE"
+chown miz-admin:miz-admin "$PASSWD_FILE"
+
+if ! chattr +i "$PASSWD_FILE" 2>/dev/null; then
+    echo "Warning: Cannot set immutable attribute."
+fi
+
+echo "Password updated successfully."

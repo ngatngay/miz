@@ -1,6 +1,11 @@
 # Miz
 
-Run as root on a fresh Ubuntu 26.04 LTS server. Miz uses PHP 8.3 by default.
+manager easy
+
+## Requirement
+
+- ubuntu 26.04 LTS
+- `root` user
 
 ## Install
 

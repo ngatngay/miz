@@ -96,7 +96,7 @@ function miz_database_header(string $site_title, string $error = ''): void
     <?php } elseif (isset($_GET['done'])) {
         $message = match ($_GET['done']) {
             'add' => $site_title === 'Grants' ? 'Đã thêm quyền.' : 'Thêm thành công!',
-            'edit' => 'Sửa thành công!',
+            'edit' => $site_title === 'Users' ? 'Đã đổi mật khẩu.' : '',
             'delete' => $site_title === 'Grants' ? 'Đã thu hồi quyền.' : 'Xoá thành công!',
             default => '',
         };
@@ -106,7 +106,7 @@ function miz_database_header(string $site_title, string $error = ''): void
     }
 }
 
-function miz_database_items(PDOStatement $items, string $empty_message): void
+function miz_database_items(PDOStatement $items, string $empty_message, bool $show_password_link = false): void
 {
     $item = $items->fetch();
     if (!$item) {
@@ -118,7 +118,9 @@ function miz_database_items(PDOStatement $items, string $empty_message): void
         <?php do { ?>
         <div class="list-group-item d-flex gap-2 align-items-center">
             <span class="font-monospace text-break me-auto"><?= e($item['name']) ?></span>
-            <a class="btn btn-sm btn-warning" href="?edit=<?= $item['id'] ?>">Sửa</a>
+            <?php if ($show_password_link) { ?>
+            <a class="btn btn-sm btn-warning" href="?edit=<?= $item['id'] ?>">Đổi mật khẩu</a>
+            <?php } ?>
             <a class="btn btn-sm btn-danger" href="?delete=<?= $item['id'] ?>">Xoá</a>
         </div>
         <?php } while ($item = $items->fetch()); ?>

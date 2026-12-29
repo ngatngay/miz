@@ -2,9 +2,14 @@
 
 require __DIR__ . '/database-init.php';
 
+if (isset($_GET['edit'])) {
+    header('Location: /database-list.php');
+    exit;
+}
+
 [$action, $id, $current] = miz_database_form_target('SELECT `name` FROM `databases` WHERE `id` = ?');
 $error = $current === false ? 'Database không tồn tại.' : '';
-$name = $current === false ? '' : substr($current, strlen(MIZ_DATABASE_PREFIX));
+$name = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
     if ($action === 'delete') {
@@ -14,12 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
         $name = miz_database_post_name('name');
         if (!miz_database_valid_name($name)) {
             $error = 'Tên database chỉ được chứa chữ cái không dấu, chữ số và dấu gạch dưới.';
-        } elseif ($action === 'add') {
+        } else {
             $stmt = $DB->prepare('INSERT INTO `databases` (`name`) VALUES (?)');
             $params = [MIZ_DATABASE_PREFIX . $name];
-        } else {
-            $stmt = $DB->prepare('UPDATE `databases` SET `name` = ? WHERE `id` = ?');
-            $params = [MIZ_DATABASE_PREFIX . $name, $id];
         }
     }
 
@@ -56,10 +58,7 @@ miz_database_header('Databases', $error);
             </div>
         </div>
         <div class="col-md-auto d-flex gap-2">
-            <button class="btn btn-sm btn-primary" type="submit"><?= $action === 'add' ? 'Add' : 'Lưu' ?></button>
-            <?php if ($action === 'edit') { ?>
-            <a class="btn btn-sm btn-outline-secondary" href="/database-list.php">Huỷ</a>
-            <?php } ?>
+            <button class="btn btn-sm btn-primary" type="submit">Add</button>
         </div>
     </div>
 </form>

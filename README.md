@@ -9,6 +9,18 @@ manager easy
 
 ## Install
 
+### 1. update system
+
+```bash
+apt update
+apt upgrade
+apt install git ca-certificates whiptail curl
+```
+
+`reboot` if needed
+
+### 2. install
+
 ```bash
 cd /
 git clone --depth 1 https://github.com/ngatngay/miz.git

@@ -12,7 +12,6 @@ if [ "$(. /etc/os-release && echo "$ID-$VERSION_ID")" != "ubuntu-26.04" ]; then
 fi
 
 source /miz/miz.sh
-chmod +x /miz/bin/*
 
 echo 'Installing Miz...'
 
@@ -29,6 +28,15 @@ apt-get install --yes --no-upgrade \
     libarchive-tools p7zip-full wget shellcheck
 
 pip install ps_mem --break-system-packages
+
+# Môi trường dòng lệnh
+chmod +x /miz/bin/*
+
+cp -r /miz/template/fish/* /etc/fish/
+chsh -s /usr/bin/fish root
+
+update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
+update-alternatives --set vi /usr/bin/nvim
 
 # PHP và các dịch vụ
 curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb

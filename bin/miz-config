@@ -34,11 +34,6 @@ sysctl --system
 cp -f /miz/template/systemd-journald.conf /etc/systemd/journald.conf
 systemctl restart systemd-journald
 
-cp -r /miz/template/fish/* /etc/fish/
-chsh -s /usr/bin/fish root
-update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
-update-alternatives --set vi /usr/bin/nvim
-
 # PHP-FPM
 phpdismod -v ALL -s fpm ffi
 phpenmod -v ALL -s ALL sysvshm sysvmsg sysvsem msgpack imagick imap mcrypt opcache xmlrpc

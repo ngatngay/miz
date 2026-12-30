@@ -17,7 +17,3 @@ cd /miz
 bash install.sh
 /miz/bin/miz-init
 ```
-
-The first initialization generates and displays the admin password if no password is set.
-
-To choose a password manually, run `/miz/bin/miz-passwd` before `/miz/bin/miz-init`.

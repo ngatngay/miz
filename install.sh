@@ -13,7 +13,7 @@ fi
 
 source /miz/miz.sh
 
-echo 'Installing Miz...'
+echo 'installing miz...'
 
 # APT lần 1 - Gói hệ thống và công cụ nền tảng
 apt-get update --yes
@@ -132,4 +132,7 @@ fi
 
 chown -R www:www /miz-data/app/*
 
-echo 'Miz installed. Run /miz/bin/miz-config to configure it.'
+echo 'miz installed.'
+echo
+echo 'run it to init:'
+echo '/miz/bin/miz-init'

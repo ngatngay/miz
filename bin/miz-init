@@ -8,7 +8,7 @@ fi
 
 source /miz/miz.sh
 
-echo 'Configuring Miz...'
+echo 'initializing miz...'
 
 # Mật khẩu admin
 MIZ_LAMP_PWD=""
@@ -244,7 +244,7 @@ systemctl daemon-reload
 systemctl enable "${miz_services[@]}"
 systemctl restart "${miz_services[@]}"
 
-echo 'Miz configured successfully.'
+echo 'miz initialized.'
 if [ "$first_install" = true ]; then
     echo "Admin password: $MIZ_LAMP_PWD"
 fi

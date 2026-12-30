@@ -15,19 +15,15 @@ source /miz/miz.sh
 
 echo 'Installing Miz...'
 
-# Công cụ hệ thống
+# APT lần 1 - Gói hệ thống và công cụ nền tảng
 apt-get update --yes
 apt-get install --yes --no-upgrade \
     sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs whiptail \
     lsb-release ca-certificates openssl curl \
-    db-util \
     git tmux fish neovim zoxide ripgrep jq strace direnv zip unzip socat netcat-openbsd \
     python3 python3-dev python3-venv python3-pip python3-full python-is-python3 \
     gcc libaugeas-dev \
-    fail2ban \
     libarchive-tools p7zip-full wget shellcheck
-
-pip install ps_mem --break-system-packages
 
 # Môi trường dòng lệnh
 chmod +x /miz/bin/*
@@ -38,16 +34,22 @@ chsh -s /usr/bin/fish root
 update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
 update-alternatives --set vi /usr/bin/nvim
 
-# PHP và các dịch vụ
+# Thiết lập PPA và kho APT
 curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
 dpkg -i /tmp/debsuryorg-archive-keyring.deb
 echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list
 
+# APT lần 2 - Ứng dụng và dịch vụ
 apt-get update --yes
-apt-get install --yes --no-upgrade haproxy apache2 libapache2-mod-xsendfile ssl-cert wrk goaccess \
+apt-get install --yes --no-upgrade \
+    apache2 libapache2-mod-xsendfile ssl-cert \
     $(/miz/bin/miz-php-install "$PHP_DEFAULT") \
     mariadb-server \
-    vsftpd
+    haproxy \
+    vsftpd \
+    db-util \
+    fail2ban \
+    wrk goaccess
 
 # User
 if id www &>/dev/null; then
@@ -105,6 +107,8 @@ chown www:www /var/lib/php/opcaches
 chmod 700 /var/lib/php/opcaches
 
 # Công cụ và ứng dụng
+pip install ps_mem --break-system-packages
+
 for tool in composer phpstan php-cs-fixer wp; do
     if [ ! -x "/usr/local/bin/$tool" ]; then
         /miz/bin/miz-download-bin "$tool" "https://static.nightmare.top/app/$tool/$tool"

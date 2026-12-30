@@ -51,6 +51,9 @@ apt-get install --yes --no-upgrade \
     fail2ban \
     wrk goaccess
 
+# PHP mặc định
+bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
+
 # User
 if id www &>/dev/null; then
     usermod -s /usr/bin/fish www

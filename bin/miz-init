@@ -20,9 +20,10 @@ fi
 
 if [ -z "$MIZ_LAMP_PWD" ]; then
     MIZ_LAMP_PWD="$(shuf -r -n 12 --random-source=/dev/urandom -e {0..9} {a..z} {A..Z} | tr -d '\n')"
-    MIZ_PASSWD="$MIZ_LAMP_PWD" /miz/bin/miz-passwd
     first_install=true
 fi
+
+MIZ_PASSWD="$MIZ_LAMP_PWD" /miz/bin/miz-passwd
 
 # Hệ thống
 cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-zzz.conf
@@ -54,9 +55,6 @@ for p in $(miz_php_list); do
 done
 
 # Apache
-printf '%s\n' "$MIZ_LAMP_PWD" | htpasswd -ic /miz-data/.htpasswd admin
-chmod 644 /miz-data/.htpasswd
-
 cat > /etc/apache2/ports.conf <<'EOL'
 Listen 18080
 Listen 18081

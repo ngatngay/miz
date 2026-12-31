@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root."
+    exit 1
+fi
+
+force=false
+domain=''
+for arg in "$@"; do
+    if [[ "$arg" == --force && "$force" == false ]]; then
+        force=true
+    elif [[ -z "$domain" && -n "$arg" && "$arg" != -* ]]; then
+        domain=${arg,,}
+    else
+        echo "Usage: miz-cert-gen <domain> [--force]"
+        exit 1
+    fi
+done
+
+domain=${domain#\*.}
+label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+if [[ ${#domain} -gt 253 || ! "$domain" =~ ^$label(\.$label)*$ || "$domain" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
+    echo "Invalid domain."
+    exit 1
+fi
+
+umask 077
+dir="/miz-data/acme-self/$domain"
+mkdir -p "$dir"
+rm -rf "$dir"/.tmp.*
+
+if [[ "$force" == false && ( -e "$dir/cert.pem" || -e "$dir/privkey.pem" ) ]]; then
+    printf 'Overwrite? (y/n) '
+    IFS= read -r answer || exit 0
+    [[ "$answer" == y ]] || exit 0
+fi
+
+openssl req -x509 -newkey rsa:2048 -noenc -sha256 -days 3650 \
+    -subj "/CN=$domain" \
+    -addext "subjectAltName=DNS:$domain,DNS:*.$domain" \
+    -addext "basicConstraints=CA:FALSE" \
+    -addext "keyUsage=digitalSignature,keyEncipherment" \
+    -addext "extendedKeyUsage=serverAuth" \
+    -keyout "$dir/.tmp.privkey.pem" \
+    -out "$dir/.tmp.cert.pem"
+
+chmod 644 "$dir/.tmp.cert.pem"
+mv -fT "$dir/.tmp.privkey.pem" "$dir/privkey.pem"
+mv -fT "$dir/.tmp.cert.pem" "$dir/cert.pem"
+
+rm -rf "$dir"/.tmp.*

@@ -15,7 +15,7 @@ source /miz/miz.sh
 
 echo 'installing miz...'
 
-# APT lần 1 - Gói hệ thống và công cụ nền tảng
+# Gói hệ thống và công cụ nền tảng
 apt-get update --yes
 apt-get install --yes --no-upgrade \
     sudo software-properties-common cron logrotate rsyslog dos2unix e2fsprogs whiptail \
@@ -24,15 +24,6 @@ apt-get install --yes --no-upgrade \
     python3 python3-dev python3-venv python3-pip python3-full python-is-python3 \
     gcc libaugeas-dev \
     libarchive-tools p7zip-full wget shellcheck
-
-# Môi trường dòng lệnh
-chmod +x /miz/bin/*
-
-cp -r /miz/template/fish/* /etc/fish/
-chsh -s /usr/bin/fish root
-
-update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
-update-alternatives --set vi /usr/bin/nvim
 
 # Thiết lập PPA và kho APT
 curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
@@ -50,6 +41,16 @@ apt-get install --yes --no-upgrade \
     db-util \
     fail2ban \
     wrk goaccess
+
+
+# Môi trường dòng lệnh
+update-alternatives --install /usr/bin/vi vi /usr/bin/nvim 60
+update-alternatives --set vi /usr/bin/nvim
+
+cp -r /miz/template/fish/* /etc/fish/
+chsh -s /usr/bin/fish root
+
+chmod +x /miz/bin/*
 
 # PHP mặc định
 bash /miz/bin/miz-php-set-default-version "$PHP_DEFAULT"
@@ -110,7 +111,6 @@ chown www:www /var/lib/php/opcaches
 chmod 700 /var/lib/php/opcaches
 
 # Công cụ và ứng dụng
-pip install ps_mem --break-system-packages
 
 for tool in composer phpstan php-cs-fixer wp; do
     if [ ! -x "/usr/local/bin/$tool" ]; then

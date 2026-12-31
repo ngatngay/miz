@@ -120,6 +120,7 @@ fi
 
 # HAProxy
 CERT=/var/lib/haproxy/cert/0.pem
+
 if [ ! -s "$CERT" ]; then
     cert_tmp=$(mktemp -d)
     trap 'rm -rf "$cert_tmp"' EXIT
@@ -245,6 +246,9 @@ systemctl enable "${miz_services[@]}"
 systemctl restart "${miz_services[@]}"
 
 echo 'miz initialized.'
+echo
+
 if [ "$first_install" = true ]; then
     echo "Admin password: $MIZ_LAMP_PWD"
+    echo
 fi

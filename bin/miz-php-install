@@ -12,7 +12,6 @@ for version in "$@"; do
     packages+=(
         "php${version}"
         "php${version}-bcmath"
-        "php${version}-memcached"
         "php${version}-redis"
         "php${version}-cli"
         "php${version}-curl"

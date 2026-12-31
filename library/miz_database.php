@@ -49,6 +49,45 @@ function miz_database_valid_name(string $name): bool
     return preg_match('/^[a-zA-Z0-9_]+$/D', $name) === 1;
 }
 
+function miz_database_remote_host(string $host): string|false
+{
+    if ($host === '%') {
+        return $host;
+    }
+
+    if (!str_ends_with($host, '%')) {
+        if (!filter_var($host, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+
+        $host = inet_ntop(inet_pton($host));
+        if (str_starts_with($host, '::ffff:')) {
+            $host = substr($host, 7);
+        }
+
+        return in_array($host, ['0.0.0.0', '::', '::1'], true) || str_starts_with($host, '127.') ? false : $host;
+    }
+
+    // Hoàn thiện tiền tố để kiểm tra cú pháp, giữ nguyên mẫu khi lưu.
+    $prefix = substr($host, 0, -1);
+    if (str_contains($prefix, ':')) {
+        $ip = str_ends_with($prefix, ':') ? $prefix . '1' : $prefix;
+        if (!str_contains($ip, '::') && substr_count($ip, ':') < 7) {
+            $ip .= '::';
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? strtolower($host) : false;
+    }
+
+    $ip = str_ends_with($prefix, '.') ? $prefix . '0' : $prefix;
+    $ip .= str_repeat('.0', max(0, 3 - substr_count($ip, '.')));
+    if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || str_starts_with($ip, '127.')) {
+        return false;
+    }
+
+    return $host;
+}
+
 function miz_database_change(PDOStatement $stmt, array $params, string $label): string
 {
     if (!$stmt->execute($params)) {
@@ -67,6 +106,7 @@ function miz_database_header(string $site_title, string $error = ''): void
         'Users' => ['/database-users.php', 'Quản lý tài khoản'],
         'Databases' => ['/database-list.php', 'Quản lý database'],
         'Grants' => ['/database-grants.php', 'Quản lý quyền truy cập'],
+        'Remote' => ['/database-remote.php', 'Quản lý truy cập từ xa'],
     ];
     require SITE_HEADER;
     ?>
@@ -83,7 +123,7 @@ function miz_database_header(string $site_title, string $error = ''): void
         <?php } ?>
     </div>
     <?php } else { ?>
-    <nav class="d-flex gap-2 mb-3" aria-label="Database">
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Database">
         <?php foreach ($database_pages as $title => [$url]) { ?>
         <a class="btn btn-sm btn-outline-primary<?= $site_title === $title ? ' active' : '' ?>"
             href="<?= e($url) ?>"><?= e($title) ?></a>

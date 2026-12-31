@@ -261,7 +261,7 @@ backend $backend_name
 
     option forwardfor except 127.0.0.1
 
-    server " . $domain['mode'] . " {$curr_host}:{$curr_port} check {$max_conn_option} pool-purge-delay 900s alpn http/1.1
+    server " . $domain['mode'] . " {$curr_host}:{$curr_port} check {$max_conn_option} pool-purge-delay 300s alpn http/1.1
 ";
 
         // write file gốc

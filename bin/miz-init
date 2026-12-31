@@ -54,9 +54,6 @@ for p in $(miz_php_list); do
 done
 
 # Apache
-printf '%s\n' "$MIZ_LAMP_PWD" | htpasswd -ic /miz-data/.htpasswd admin
-chmod 644 /miz-data/.htpasswd
-
 cat > /etc/apache2/ports.conf <<'EOL'
 Listen 18080
 Listen 18081

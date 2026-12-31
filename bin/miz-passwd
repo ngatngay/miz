@@ -49,4 +49,7 @@ if ! chattr +i "$PASSWD_FILE" 2>/dev/null; then
     echo "Warning: Cannot set immutable attribute."
 fi
 
+printf '%s\n' "$password" | htpasswd -ic /miz-data/.htpasswd admin
+chmod 644 /miz-data/.htpasswd
+
 echo "Password updated successfully."

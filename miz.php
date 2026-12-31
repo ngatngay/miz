@@ -76,3 +76,8 @@ $DB->exec("CREATE TABLE IF NOT EXISTS `database_grants` (
 )");
 
 $DB->exec("CREATE INDEX IF NOT EXISTS `database_grants_database_id` ON `database_grants` (`database_id`)");
+
+$DB->exec("CREATE TABLE IF NOT EXISTS `database_remotes` (
+    `host` TEXT PRIMARY KEY NOT NULL,
+    `note` TEXT NOT NULL DEFAULT ''
+)");

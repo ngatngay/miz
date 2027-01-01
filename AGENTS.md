@@ -37,7 +37,7 @@
 
 ## Code PHP - Xử lý lỗi
 
-- Không dùng `throw` hoặc `try ... catch`. Để PHP xử lý ngoại lệ do các hàm native phát sinh.
+- Không dùng `throw`. Chỉ dùng `try ... catch` khi bắt buộc phải xử lý ngoại lệ, ví dụ khi khởi tạo kết nối PDO. Các trường hợp còn lại để PHP tự xử lý ngoại lệ.
 - Hàm dùng chung trả về trạng thái hoặc thông báo lỗi. Nơi gọi quyết định cách báo lỗi và có tiếp tục hay không. Chỉ báo mỗi lỗi một lần.
 - Trong CLI và service, chỉ dùng `echo` để in thông báo và lỗi. Không dùng `error_log()`.
 - Nếu lệnh CLI không thể tiếp tục, in lỗi rồi `exit(1)`.

@@ -4,6 +4,7 @@ define('ACCESS', true);
 require __DIR__ . '/init.php';
 
 $site_title = 'cron';
+$total = $DB->query('SELECT COUNT(*) FROM `crons`')->fetchColumn();
 $stmt = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`');
 $done = (string) ($_GET['done'] ?? '');
 
@@ -22,9 +23,7 @@ echo '<h1 class="h3 mb-0">Cron</h1>';
 echo '<a class="btn btn-primary btn-sm" href="/cron-add.php">Thêm cron</a>';
 echo '</div>';
 
-$has_items = false;
 while ($item = $stmt->fetch()) {
-    $has_items = true;
     $id = $item['id'];
 
     echo '<div class="card shadow-sm mb-3 small">';
@@ -47,7 +46,7 @@ while ($item = $stmt->fetch()) {
     echo '</div>';
 }
 
-if (!$has_items) {
+if (!$total) {
     echo '<div class="alert alert-info">Chưa có cron nào.</div>';
 }
 

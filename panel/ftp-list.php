@@ -4,6 +4,7 @@ define('ACCESS', true);
 require __DIR__ . '/init.php';
 
 $site_title = 'ftp';
+$total = $DB->query('SELECT COUNT(*) FROM `ftps`')->fetchColumn();
 $stmt = $DB->query('SELECT `id`, `user`, `path` FROM `ftps` ORDER BY `user`');
 $done = (string) ($_GET['done'] ?? '');
 
@@ -23,11 +24,7 @@ if ($done === 'add') {
     <a class="btn btn-primary btn-sm" href="/ftp-add.php">Thêm tài khoản FTP</a>
 </div>
 
-<?php
-$has_items = false;
-while ($item = $stmt->fetch()) {
-    $has_items = true;
-?>
+<?php while ($item = $stmt->fetch()) { ?>
 <div class="card shadow-sm mb-3 small">
     <div class="card-body">
         <div class="row g-2 mb-3">
@@ -48,7 +45,7 @@ while ($item = $stmt->fetch()) {
 </div>
 <?php } ?>
 
-<?php if (!$has_items) { ?>
+<?php if (!$total) { ?>
 <div class="alert alert-info">Chưa có tài khoản FTP nào.</div>
 <?php } ?>
 

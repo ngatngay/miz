@@ -10,20 +10,6 @@ source /miz/miz.sh
 
 echo 'initializing miz...'
 
-# Mật khẩu admin
-MIZ_LAMP_PWD=""
-first_install=false
-
-if [ -s /miz-data/.passwd ]; then
-    MIZ_LAMP_PWD="$(cat /miz-data/.passwd)"
-fi
-
-if [ -z "$MIZ_LAMP_PWD" ]; then
-    MIZ_LAMP_PWD="$(shuf -r -n 12 --random-source=/dev/urandom -e {0..9} {a..z} {A..Z} | tr -d '\n')"
-    MIZ_PASSWD="$MIZ_LAMP_PWD" /miz/bin/miz-passwd
-    first_install=true
-fi
-
 # Hệ thống
 cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-zzz.conf
 sysctl --system
@@ -54,6 +40,8 @@ for p in $(miz_php_list); do
 done
 
 # Apache
+touch /miz-data/.htpasswd
+
 cat > /etc/apache2/ports.conf <<'EOL'
 Listen 18080
 Listen 18081
@@ -82,30 +70,9 @@ cp -r /miz/template/fail2ban/. /etc/fail2ban/
 systemctl restart fail2ban
 
 # MariaDB
-ROOT_PASS="$MIZ_LAMP_PWD"
-ESCAPED_PASS=$(printf '%s' "$ROOT_PASS" | sed "s/'/''/g")
-
-# Dùng MYSQL_PWD để tránh lộ password trong ps aux
-if mysql -u root --connect-timeout=5 -e "SELECT 1" &>/dev/null; then
-    MYSQL_CMD="mysql -u root"
-else
-    export MYSQL_PWD="$ROOT_PASS"
-    MYSQL_CMD="mysql -u root"
-fi
-
-$MYSQL_CMD <<EOF
-UPDATE mysql.global_priv SET priv=json_set(priv,
-  '$.password_last_changed', UNIX_TIMESTAMP(),
-  '$.plugin', 'mysql_native_password',
-  '$.authentication_string', PASSWORD('${ESCAPED_PASS}'),
-  '$.auth_or', json_array(json_object(), json_object('plugin', 'unix_socket'))
-) WHERE User='root';
-
-CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '${ESCAPED_PASS}';
-GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;
-
+mysql --protocol=socket -u root <<EOF
 DELETE FROM mysql.global_priv WHERE User='';
-DELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
+DELETE FROM mysql.global_priv WHERE User='root' AND Host != 'localhost';
 
 FLUSH PRIVILEGES;
 EOF
@@ -242,10 +209,20 @@ systemctl daemon-reload
 systemctl enable "${miz_services[@]}"
 systemctl restart "${miz_services[@]}"
 
-echo 'miz initialized.'
+echo
+echo
+echo '>>>>>>>>>>'
+echo
 echo
 
-if [ "$first_install" = true ]; then
-    echo "Admin password: $MIZ_LAMP_PWD"
-    echo
-fi
+echo 'set admin passwd'
+echo 'miz-passwd'
+echo
+
+echo 'set mysql passwd'
+echo 'miz-passwd-mysql'
+echo
+
+echo
+echo 'miz initialized.'
+echo

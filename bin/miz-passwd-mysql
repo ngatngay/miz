@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root."
+    exit 1
+fi
+
+PASSWD_FILE=/miz-data/.passwd-mysql
+
+if [[ -v MIZ_PASSWD ]]; then
+    password="$MIZ_PASSWD"
+else
+    IFS= read -r -s -p "New password: " password
+    echo
+
+    IFS= read -r -s -p "Retype new password: " confirm
+    echo
+
+    if [[ "$password" != "$confirm" ]]; then
+        echo "Passwords do not match."
+        exit 1
+    fi
+fi
+
+if (( ${#password} < 8 )); then
+    echo "Password must be at least 8 characters."
+    exit 1
+fi
+
+LC_ALL=C
+if [[ ! "$password" =~ ^[a-zA-Z0-9]+$ ]]; then
+    echo "Password must contain only letters and numbers (a-z, A-Z, 0-9)."
+    exit 1
+fi
+
+mysql --protocol=socket -u root <<EOF
+SET PASSWORD FOR 'root'@'localhost' = PASSWORD('${password}');
+EOF
+
+if [ -e "$PASSWD_FILE" ]; then
+    chattr -i "$PASSWD_FILE" 2>/dev/null || true
+fi
+
+umask 077
+
+printf '%s\n' "$password" > "$PASSWD_FILE"
+
+chmod 600 "$PASSWD_FILE"
+chown root:root "$PASSWD_FILE"
+
+if ! chattr +i "$PASSWD_FILE" 2>/dev/null; then
+    echo "Warning: Cannot set immutable attribute."
+fi
+
+echo "Password updated successfully."

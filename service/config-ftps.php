@@ -43,16 +43,6 @@ while (true) {
             $user = $data['user'];
             $dir = '/home/www/' . $data['path'];
 
-            if (!is_dir($dir)) {
-                $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
-                $cmd_out = [];
-                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-                if ($cmd_code !== 0) {
-                    $error = 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out);
-                    break;
-                }
-            }
-
             $conf = "local_root=" . $dir . "\n"
                 . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
                 . "virtual_use_local_privs=YES\n";

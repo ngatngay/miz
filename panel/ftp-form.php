@@ -81,6 +81,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     }
 
     if (!$errors) {
+        $dir = '/home/www/' . $item['path'];
+
+        if (!is_dir($dir)) {
+            $cmd = 'sudo -u www -g www -- sh -c '
+                . escapeshellarg('umask 022; mkdir -p -- "$1"')
+                . ' sh ' . escapeshellarg($dir);
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+
+            if ($cmd_code !== 0) {
+                $errors[] = 'Không tạo được thư mục FTP.';
+            }
+        }
+    }
+
+    if (!$errors) {
         $action = $id === 0 ? 'add' : 'edit';
         if ($id === 0) {
             $stmt = $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)');

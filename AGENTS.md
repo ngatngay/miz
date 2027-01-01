@@ -1,11 +1,13 @@
 # Miz
 
+> Cập nhật ngày 2027-01-01
+
 - Chỉ hỗ trợ Ubuntu 26.04 LTS, không cần fallback.
 - Miz chạy bằng root (UID 0); website chạy bằng user `www`.
 - PHP mặc định 8.3, SQLite.
 - Không tự động commit, push hoặc tạo PR. Chỉ thực hiện khi người dùng yêu cầu hoặc cho phép rõ ràng.
 
-## Môi trường runtime (2027-01-01)
+## Môi trường runtime
 
 - Ubuntu 26.04 LTS
 - HAProxy 3.2.x

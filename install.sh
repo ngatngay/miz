@@ -82,7 +82,6 @@ mkdir -p /miz-data/app
 chmod 711 /miz-data/app
 chown root:root /miz-data/app
 
-mkdir -p /miz-data/domains
 
 mkdir -p /miz-data/acme
 chmod 700 /miz-data/acme

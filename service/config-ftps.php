@@ -18,6 +18,8 @@ if (setting_get_update('ftps') === 2) {
     }
 }
 
+@unlink(MIZ_FTP_TMP_FILE);
+
 while (true) {
     if (setting_start_update('ftps')) {
         [$ok, $output] = miz_ftp_apply();

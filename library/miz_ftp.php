@@ -3,6 +3,7 @@
 define('MIZ_FTP_MAP_USER', 'www');
 define('MIZ_FTP_USER_CONF_DIR', '/etc/vsftpd/virt_users.d');
 define('MIZ_FTP_DB_FILE', '/etc/vsftpd/virt_users.db');
+define('MIZ_FTP_TMP_FILE', '/miz-data/tmp/.ftp-users');
 
 function miz_ftp_validate(string $user, string $password, bool $editing = false): ?string
 {
@@ -97,17 +98,10 @@ function miz_ftp_apply(): array
         $virt .= $user . "\n" . $data['password'] . "\n";
     }
 
-    $tmp_source = @tempnam('/miz-data', 'miz-ftp-');
+    $old_umask = umask(0077);
+
     try {
-        if ($tmp_source === false || strpos($tmp_source, '/miz-data/') !== 0) {
-            return [false, 'Không tạo được file tạm DB.'];
-        }
-
-        if (!chmod($tmp_source, 0600)) {
-            return [false, 'Không chmod được file tạm DB.'];
-        }
-
-        if (file_put_contents($tmp_source, $virt) === false) {
+        if (file_put_contents(MIZ_FTP_TMP_FILE, $virt) !== strlen($virt)) {
             return [false, 'Không ghi được file tạm DB.'];
         }
 
@@ -119,21 +113,14 @@ function miz_ftp_apply(): array
         }
 
         $cmd = 'db_load -T -t hash -f '
-            . escapeshellarg($tmp_source)
+            . escapeshellarg(MIZ_FTP_TMP_FILE)
             . ' ' . escapeshellarg(MIZ_FTP_DB_FILE);
 
-        $old_umask = umask(0077);
-
-        try {
-            $cmd_out = [];
-            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-        } finally {
-            umask($old_umask);
-        }
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
     } finally {
-        if (is_string($tmp_source) && is_file($tmp_source)) {
-            @unlink($tmp_source);
-        }
+        umask($old_umask);
+        @unlink(MIZ_FTP_TMP_FILE);
     }
 
     if ($cmd_code !== 0) {

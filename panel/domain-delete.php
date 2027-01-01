@@ -16,14 +16,18 @@ $stmt->closeCursor();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $domain) {
     $DB->prepare('DELETE FROM `domains` WHERE `id` = ?')->execute([$id]);
     setting_set_update('domains', true);
-    miz_domain_clear_preview(miz_domain_parse_id($domain['domains']));
     header('Location: /');
     exit;
 }
 
 if ($domain) {
     $data = json_decode($domain['data'], true);
-    unset($domain['data']);
+    unset(
+        $domain['data'],
+        $data['mode_haproxy_tpl_origin'],
+        $data['mode_apache_tpl_origin'],
+        $data['mode_php_fpm_tpl_origin']
+    );
     $domain['domains'] = trim($domain['domains']);
     $domain += $data;
 }

@@ -24,122 +24,123 @@ while (true) {
     if (setting_start_update('ftps')) {
         $error = null;
 
-        do {
-            $stmt = $DB->query(
-                'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
-            );
+        $stmt = $DB->query(
+            'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
+        );
 
-            $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
+        $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
 
-            $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
-            $cmd_out = [];
-            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-            if ($cmd_code !== 0) {
-                $error = 'Không tạo lại được ' . MIZ_FTP_USER_CONF_DIR . "\n" . implode("\n", $cmd_out);
+        $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
+        $cmd_out = [];
+        exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+        if ($cmd_code !== 0) {
+            $error = 'Không tạo lại được ' . MIZ_FTP_USER_CONF_DIR . "\n" . implode("\n", $cmd_out);
+        }
+
+        $virt = '';
+
+        while ($error === null && ($data = $stmt->fetch())) {
+            $user = $data['user'];
+            $dir = '/home/www/' . $data['path'];
+
+            if (!is_dir($dir)) {
+                $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
+                $cmd_out = [];
+                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                if ($cmd_code !== 0) {
+                    $error = 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out);
+                    break;
+                }
+            }
+
+            $conf = "local_root=" . $dir . "\n"
+                . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
+                . "virtual_use_local_privs=YES\n";
+
+            $conf_file = MIZ_FTP_USER_CONF_DIR . '/' . $user;
+
+            if (file_put_contents($conf_file, $conf) === false) {
+                $error = 'Không ghi được ' . $conf_file;
                 break;
             }
 
-            $virt = '';
+            chmod($conf_file, 0644);
 
-            while ($data = $stmt->fetch()) {
-                $user = $data['user'];
-                $dir = '/home/www/' . $data['path'];
+            $virt .= $user . "\n" . $data['password'] . "\n";
+        }
 
-                if (!is_dir($dir)) {
-                    $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
-                    $cmd_out = [];
-                    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-                    if ($cmd_code !== 0) {
-                        $error = 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out);
-                        break 2;
-                    }
-                }
-
-                $conf = "local_root=" . $dir . "\n"
-                    . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
-                    . "virtual_use_local_privs=YES\n";
-
-                $conf_file = MIZ_FTP_USER_CONF_DIR . '/' . $user;
-
-                if (file_put_contents($conf_file, $conf) === false) {
-                    $error = 'Không ghi được ' . $conf_file;
-                    break 2;
-                }
-
-                chmod($conf_file, 0644);
-
-                $virt .= $user . "\n" . $data['password'] . "\n";
-            }
-
+        if ($error === null) {
             $old_umask = umask(0077);
 
             try {
                 if (file_put_contents(MIZ_FTP_TMP_FILE, $virt) !== strlen($virt)) {
                     $error = 'Không ghi được file tạm DB.';
-                    break;
                 }
 
-                $cmd = 'rm -f -- ' . escapeshellarg(MIZ_FTP_DB_FILE);
-                $cmd_out = [];
-                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-                if ($cmd_code !== 0) {
-                    $error = "Không xoá được DB cũ.\n" . implode("\n", $cmd_out);
-                    break;
+                if ($error === null) {
+                    $cmd = 'rm -f -- ' . escapeshellarg(MIZ_FTP_DB_FILE);
+                    $cmd_out = [];
+                    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                    if ($cmd_code !== 0) {
+                        $error = "Không xoá được DB cũ.\n" . implode("\n", $cmd_out);
+                    }
                 }
 
-                $cmd = 'db_load -T -t hash -f '
-                    . escapeshellarg(MIZ_FTP_TMP_FILE)
-                    . ' ' . escapeshellarg(MIZ_FTP_DB_FILE);
+                if ($error === null) {
+                    $cmd = 'db_load -T -t hash -f '
+                        . escapeshellarg(MIZ_FTP_TMP_FILE)
+                        . ' ' . escapeshellarg(MIZ_FTP_DB_FILE);
 
-                $cmd_out = [];
-                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                    $cmd_out = [];
+                    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                }
             } finally {
                 umask($old_umask);
                 @unlink(MIZ_FTP_TMP_FILE);
             }
 
-            if ($cmd_code !== 0) {
+            if ($error === null && $cmd_code !== 0) {
                 $error = 'db_load lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '');
-                break;
             }
+        }
 
+        if ($error === null) {
             clearstatcache(true, MIZ_FTP_DB_FILE);
 
             if (!is_file(MIZ_FTP_DB_FILE) || (int) filesize(MIZ_FTP_DB_FILE) === 0) {
                 $error = 'DB không được tạo.';
-                break;
-            }
-
-            if (!chmod(MIZ_FTP_DB_FILE, 0600)) {
+            } elseif (!chmod(MIZ_FTP_DB_FILE, 0600)) {
                 $error = 'Không chmod được DB.';
-                break;
             }
+        }
 
+        if ($error === null) {
             $pam = "auth required pam_userdb.so db=/etc/vsftpd/virt_users\n"
                 . "account required pam_userdb.so db=/etc/vsftpd/virt_users\n";
 
             if (file_put_contents('/etc/pam.d/vsftpd', $pam) === false) {
                 $error = 'Không ghi được /etc/pam.d/vsftpd';
-                break;
+            } else {
+                chmod('/etc/pam.d/vsftpd', 0644);
             }
+        }
 
-            chmod('/etc/pam.d/vsftpd', 0644);
-
+        if ($error === null) {
             if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
                 $error = 'Không copy được /etc/vsftpd.conf';
-                break;
+            } else {
+                chmod('/etc/vsftpd.conf', 0644);
             }
+        }
 
-            chmod('/etc/vsftpd.conf', 0644);
-
+        if ($error === null) {
             $cmd = 'systemctl restart vsftpd';
             $cmd_out = [];
             exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
             if ($cmd_code !== 0) {
                 $error = 'Restart vsftpd lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '');
-                break;
             }
-        } while (false);
+        }
 
         unset($stmt, $virt, $data, $cmd_out);
 

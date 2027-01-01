@@ -8,12 +8,13 @@
 - HAProxy 3.2.x
 - Apache 2.4.66
 - MariaDB 11.8.x
-- PHP 8.3.x (DEB.SURY.ORG)
+- [PHP 8.3.x](https://deb.sury.org/)
 - vsftpd 3.0.5
 - Fail2ban 1.1.0
 - GoAccess 1.9.4
 - SQLite 3.46.1
 - OpenSSL 3.5.5
+- [acme.sh 3.1.x](https://github.com/acmesh-official/acme.sh/releases/latest)
 
 ## Quy định chung
 

@@ -6,6 +6,11 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+echo -n 'Overwrite SYSTEM? (yes/no) '
+if ! IFS= read -r confirm || [ "$confirm" != 'yes' ]; then
+    exit 1
+fi
+
 source /miz/miz.sh
 
 echo 'initializing miz...'

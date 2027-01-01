@@ -17,7 +17,6 @@ foreach (miz_php_list_fpm() as $version) {
     $php_versions[$version] = 'PHP ' . $version;
 }
 
-$conf_path = null;
 if ($is_edit_mode) {
     $stmt = $DB->prepare('SELECT `domains`, `status`, `mode`, `data` FROM `domains` WHERE `id` = ?');
     $stmt->execute([$id]);
@@ -34,15 +33,13 @@ if ($is_edit_mode) {
     $forms['domains'] = trim($site['domains'], "\n");
     $forms['status'] = $site['status'];
     $forms['mode'] = $site['mode'];
-    $old_key = miz_domain_parse_id($site['domains']);
-    $conf_path = "/miz-data/domains/$old_key/tmp";
 } else {
     $forms = miz_domain_config_tpl();
 }
 
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    foreach (array_intersect_key($_POST, $forms) as $key => $value) {
+    foreach (array_intersect_key($_POST, miz_domain_config_tpl()) as $key => $value) {
         if (!is_string($value)) {
             $errors[] = "Giá trị không hợp lệ ($key).";
         } else {
@@ -64,9 +61,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            if ($is_edit_mode && $old_key !== miz_domain_parse_id(strtolower($forms['domains']))) {
-                miz_domain_clear_preview($old_key);
-            }
             header('Location: domain-edit.php?id=' . $id . '&success=1&act=' . ($is_edit_mode ? 'edit' : 'add'));
             exit;
         }
@@ -217,14 +211,14 @@ require SITE_HEADER;
                 <textarea class="form-control font-monospace" name="mode_haproxy_tpl" rows="14" style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_haproxy_tpl']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/haproxy.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($forms['mode_haproxy_tpl_origin'] ?? '') ?></pre>
             </div>
 
             <div class="tab-pane fade" id="apache-pane" role="tabpanel" aria-labelledby="apache-tab" tabindex="0">
                 <textarea class="form-control font-monospace" name="mode_apache_tpl" rows="14" style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_apache_tpl']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/apache.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($forms['mode_apache_tpl_origin'] ?? '') ?></pre>
             </div>
 
             <div class="tab-pane fade" id="php-fpm-pane" role="tabpanel" aria-labelledby="php-fpm-tab" tabindex="0">
@@ -244,7 +238,7 @@ require SITE_HEADER;
                 <textarea class="form-control font-monospace" name="mode_php_fpm_ini" rows="14" placeholder="php_value[ini_key] = value..." style="white-space: nowrap; overflow-x: auto; font-size: 12px;"><?= e($forms['mode_php_fpm_ini']) ?></textarea>
 
                 <div class="mt-3 mb-1"><i>default</i></div>
-                <pre class="code-custom" style="font-size: 12px;"><?= e($conf_path === null ? '' : @file_get_contents("$conf_path/php-fpm-pool.conf")) ?></pre>
+                <pre class="code-custom" style="font-size: 12px;"><?= e($forms['mode_php_fpm_tpl_origin'] ?? '') ?></pre>
             </div>
         </div>
     </div>

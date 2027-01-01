@@ -148,7 +148,7 @@ function miz_domain_save(array $data, int $id = 0): int|string
     } else {
         $params['id'] = $id;
         $sql = 'UPDATE `domains` SET `domains` = :domains, `status` = :status, `mode` = :mode,
-                    `data` = :data, `date_updated` = :date_updated WHERE `id` = :id';
+                    `data` = json_patch(`data`, :data), `date_updated` = :date_updated WHERE `id` = :id';
     }
 
     $stmt = $DB->prepare($sql);
@@ -164,14 +164,4 @@ function miz_domain_parse_id(string $domains): string
 {
     $first = preg_split('/\s+/', trim($domains), 2)[0];
     return preg_replace('/[^A-Za-z0-9._-]/', '_', $first);
-}
-
-function miz_domain_clear_preview(string $key): void
-{
-    $path = "/miz-data/domains/$key/tmp";
-    foreach (['apache.conf', 'haproxy.conf', 'php-fpm-pool.conf'] as $file) {
-        if (is_file("$path/$file")) {
-            unlink("$path/$file");
-        }
-    }
 }

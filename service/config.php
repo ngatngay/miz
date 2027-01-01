@@ -28,8 +28,9 @@ function deploy_domains(): bool
     $http_keepalive = setting_get_keepalive();
     $versions = miz_php_list_fpm();
     $domains_runtime = [];
+    $previews = [];
     $stmt = $DB->query(
-        "SELECT `domains`, `mode`, `data` FROM `domains` WHERE `status` = 'on'"
+        "SELECT `id`, `domains`, `mode`, `data` FROM `domains` WHERE `status` = 'on'"
     );
 
     while ($row = $stmt->fetch()) {
@@ -63,18 +64,18 @@ function deploy_domains(): bool
 
         $domain['apache_xsendfile_dir'] = $domain['dir'];
 
-        $domain['domain_tmp_path'] = "/miz-data/domains/$domain_id/tmp";
+        $previews[$domain_id] = [
+            'id' => $row['id'],
+            'data' => [
+                'mode_haproxy_tpl_origin' => '',
+                'mode_apache_tpl_origin' => '',
+                'mode_php_fpm_tpl_origin' => '',
+            ],
+        ];
         $domains_runtime[$domain_id] = $domain;
     }
 
     ksort($domains_runtime, SORT_STRING);
-    foreach ($domains_runtime as $domain_id => $domain) {
-        miz_domain_clear_preview((string) $domain_id);
-
-        if (!is_dir($domain['domain_tmp_path'])) {
-            mkdir($domain['domain_tmp_path'], 0700, true);
-        }
-    }
 
     // PHP-FPM
     $cmd = 'rm -rf /etc/php/*/fpm/pool.d/9-*.conf';
@@ -90,11 +91,8 @@ function deploy_domains(): bool
             continue;
         }
 
-        $php_conf = $domain['domain_tmp_path'] . '/php-fpm-pool.conf';
         $php_tpl = tpl_gen('php-fpm-pool.conf', $domain);
-        if (!config_write($php_conf, $php_tpl)) {
-            return false;
-        }
+        $previews[$domain_id]['data']['mode_php_fpm_tpl_origin'] = $php_tpl;
 
         $php_runtime_conf = $php_tpl;
 
@@ -177,9 +175,7 @@ function deploy_domains(): bool
             $apache_tpl = tpl_replace_block($apache_tpl, 'php_handler', '    Require all denied');
         }
 
-        if (!config_write($domain['domain_tmp_path'] . '/apache.conf', $apache_tpl)) {
-            return false;
-        }
+        $previews[$domain_id]['data']['mode_apache_tpl_origin'] = $apache_tpl;
         $apache_site_conf = $domain['mode_apache_tpl'] ?: $apache_tpl;
 
         $available = '/etc/apache2/sites-available/9-' . $domain_id . '.conf';
@@ -264,10 +260,7 @@ backend $backend_name
     server " . $domain['mode'] . " {$curr_host}:{$curr_port} check {$max_conn_option} pool-purge-delay 300s alpn http/1.1
 ";
 
-        // write file gốc
-        if (!config_write($domain['domain_tmp_path'] . '/haproxy.conf', "$curr_fe\n###\n\n$curr_be")) {
-            return false;
-        }
+        $previews[$domain_id]['data']['mode_haproxy_tpl_origin'] = "$curr_fe\n###\n\n$curr_be";
 
         // ghi đè nếu có tpl
         if (!empty($domain['mode_haproxy_tpl'])) {
@@ -309,6 +302,25 @@ backend $backend_name
     if ($cmd_code !== 0) {
         echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
         return false;
+    }
+
+    // Lỗi lưu preview không ảnh hưởng đến kết quả deploy.
+    $stmt = $DB->prepare(
+        'UPDATE `domains` SET `data` = json_patch(`data`, :data) WHERE `id` = :id'
+    );
+    if ($stmt) {
+        foreach ($previews as $preview) {
+            $data = json_encode($preview['data']);
+            if ($data === false) {
+                continue;
+            }
+
+            $stmt->execute([
+                'id' => $preview['id'],
+                'data' => $data,
+            ]);
+            $stmt->closeCursor();
+        }
     }
 
     return true;

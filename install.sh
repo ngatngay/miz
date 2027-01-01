@@ -39,7 +39,7 @@ apt-get install --yes --no-upgrade \
     haproxy \
     vsftpd \
     db-util \
-    fail2ban \
+    fail2ban nftables \
     wrk goaccess
 
 

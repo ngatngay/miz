@@ -4,7 +4,7 @@ define('ACCESS', true);
 require __DIR__ . '/init.php';
 
 $site_title = 'cron';
-$items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
+$stmt = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`');
 $done = (string) ($_GET['done'] ?? '');
 
 require SITE_HEADER;
@@ -22,11 +22,9 @@ echo '<h1 class="h3 mb-0">Cron</h1>';
 echo '<a class="btn btn-primary btn-sm" href="/cron-add.php">Thêm cron</a>';
 echo '</div>';
 
-if (!$items) {
-    echo '<div class="alert alert-info">Chưa có cron nào.</div>';
-}
-
-foreach ($items as $item) {
+$has_items = false;
+while ($item = $stmt->fetch()) {
+    $has_items = true;
     $id = $item['id'];
 
     echo '<div class="card shadow-sm mb-3 small">';
@@ -47,6 +45,10 @@ foreach ($items as $item) {
     echo '</div>';
     echo '</div>';
     echo '</div>';
+}
+
+if (!$has_items) {
+    echo '<div class="alert alert-info">Chưa có cron nào.</div>';
 }
 
 require SITE_FOOTER;

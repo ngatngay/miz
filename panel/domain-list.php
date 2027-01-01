@@ -7,12 +7,13 @@ $site_title = 'domain list';
 
 require SITE_HEADER;
 
-$domains = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` ORDER BY `domains`')->fetchAll();
+$total = $DB->query('SELECT COUNT(*) FROM `domains`')->fetchColumn();
+$stmt = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` ORDER BY `domains`');
 
 ?>
 
 <div class="mb-3">
-    <h1 class="h4 mb-0">Domains (<?= count($domains) ?>)</h1>
+    <h1 class="h4 mb-0">Domains (<?= e($total) ?>)</h1>
 </div>
 
 <div class="mb-3">
@@ -24,7 +25,7 @@ $domains = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` O
     <a class="btn btn-sm btn-primary" href="/domain-edit.php">Thêm domain</a>
 </div>
 
-<?php foreach ($domains as $domain_config) {
+<?php while ($domain_config = $stmt->fetch()) {
     $domain_id = $domain_config['id'];
     $domain_list = explode("\n", trim($domain_config['domains'], "\n"));
 ?>

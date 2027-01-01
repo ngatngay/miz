@@ -36,10 +36,10 @@ function miz_cron_deploy(): ?string
 {
     global $DB;
 
-    $items = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`')->fetchAll();
+    $stmt = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`');
 
     $lines = [];
-    foreach ($items as $item) {
+    while ($item = $stmt->fetch()) {
         if ($lines) {
             $lines[] = '';
         }

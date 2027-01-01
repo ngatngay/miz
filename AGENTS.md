@@ -1,6 +1,6 @@
 # miz
 
-*cập nhật: 01/01/2027*
+*cập nhật 01/01/2027*
 
 ## Môi trường runtime
 

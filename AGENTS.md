@@ -11,6 +11,7 @@
 - [PHP 8.3.x](https://deb.sury.org/)
 - vsftpd 3.0.5
 - Fail2ban 1.1.0
+- nftables 1.1.6
 - GoAccess 1.9.4
 - SQLite 3.46.1
 - OpenSSL 3.5.5

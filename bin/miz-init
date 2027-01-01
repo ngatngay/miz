@@ -213,16 +213,13 @@ echo
 echo
 echo '>>>>>>>>>>'
 echo
-echo
-
 echo 'set admin passwd'
 echo 'miz-passwd'
 echo
-
 echo 'set mysql passwd'
 echo 'miz-passwd-mysql'
 echo
-
+echo '>>>>>>>>>>'
 echo
-echo 'miz initialized.'
+echo 'miz initialized'
 echo

@@ -54,9 +54,9 @@ function miz_ftp_apply(): array
 {
     global $DB;
 
-    $items = $DB->query(
+    $stmt = $DB->query(
         'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
-    )->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    );
 
     $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
 
@@ -69,7 +69,8 @@ function miz_ftp_apply(): array
 
     $virt = '';
 
-    foreach ($items as $user => $data) {
+    while ($data = $stmt->fetch()) {
+        $user = $data['user'];
         $dir = '/home/www/' . $data['path'];
 
         if (!is_dir($dir)) {

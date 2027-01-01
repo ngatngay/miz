@@ -28,11 +28,11 @@ function deploy_domains(): bool
     $http_keepalive = setting_get_keepalive();
     $versions = miz_php_list_fpm();
     $domains_runtime = [];
-    $rows = $DB->query(
+    $stmt = $DB->query(
         "SELECT `domains`, `mode`, `data` FROM `domains` WHERE `status` = 'on'"
-    )->fetchAll();
+    );
 
-    foreach ($rows as $row) {
+    while ($row = $stmt->fetch()) {
         $domain = json_decode($row['data'], true);
         if (!is_array($domain)) {
             echo "DOMAIN ERROR: Dữ liệu cấu hình không hợp lệ.\n";
@@ -65,7 +65,6 @@ function deploy_domains(): bool
         $domain['domain_tmp_path'] = "/miz-data/domains/$domain_id/tmp";
         $domains_runtime[$domain_id] = $domain;
     }
-    unset($rows);
 
     ksort($domains_runtime, SORT_STRING);
     foreach ($domains_runtime as $domain_id => $domain) {

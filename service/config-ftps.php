@@ -22,12 +22,132 @@ if (setting_get_update('ftps') === 2) {
 
 while (true) {
     if (setting_start_update('ftps')) {
-        [$ok, $output] = miz_ftp_apply();
-        if (!$ok) {
-            echo "FTP ERROR: {$output}\n";
+        $error = null;
+
+        do {
+            $stmt = $DB->query(
+                'SELECT `user`, `password`, `path` FROM `ftps` ORDER BY `user`'
+            );
+
+            $conf_dir = escapeshellarg(MIZ_FTP_USER_CONF_DIR);
+
+            $cmd = "(rm -rf -- $conf_dir && mkdir -p -- $conf_dir)";
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                $error = 'Không tạo lại được ' . MIZ_FTP_USER_CONF_DIR . "\n" . implode("\n", $cmd_out);
+                break;
+            }
+
+            $virt = '';
+
+            while ($data = $stmt->fetch()) {
+                $user = $data['user'];
+                $dir = '/home/www/' . $data['path'];
+
+                if (!is_dir($dir)) {
+                    $cmd = 'sudo -u ' . escapeshellarg(MIZ_FTP_MAP_USER) . ' mkdir -p -- ' . escapeshellarg($dir);
+                    $cmd_out = [];
+                    exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                    if ($cmd_code !== 0) {
+                        $error = 'Không tạo được thư mục ' . $dir . "\n" . implode("\n", $cmd_out);
+                        break 2;
+                    }
+                }
+
+                $conf = "local_root=" . $dir . "\n"
+                    . "guest_username=" . MIZ_FTP_MAP_USER . "\n"
+                    . "virtual_use_local_privs=YES\n";
+
+                $conf_file = MIZ_FTP_USER_CONF_DIR . '/' . $user;
+
+                if (file_put_contents($conf_file, $conf) === false) {
+                    $error = 'Không ghi được ' . $conf_file;
+                    break 2;
+                }
+
+                chmod($conf_file, 0644);
+
+                $virt .= $user . "\n" . $data['password'] . "\n";
+            }
+
+            $old_umask = umask(0077);
+
+            try {
+                if (file_put_contents(MIZ_FTP_TMP_FILE, $virt) !== strlen($virt)) {
+                    $error = 'Không ghi được file tạm DB.';
+                    break;
+                }
+
+                $cmd = 'rm -f -- ' . escapeshellarg(MIZ_FTP_DB_FILE);
+                $cmd_out = [];
+                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+                if ($cmd_code !== 0) {
+                    $error = "Không xoá được DB cũ.\n" . implode("\n", $cmd_out);
+                    break;
+                }
+
+                $cmd = 'db_load -T -t hash -f '
+                    . escapeshellarg(MIZ_FTP_TMP_FILE)
+                    . ' ' . escapeshellarg(MIZ_FTP_DB_FILE);
+
+                $cmd_out = [];
+                exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            } finally {
+                umask($old_umask);
+                @unlink(MIZ_FTP_TMP_FILE);
+            }
+
+            if ($cmd_code !== 0) {
+                $error = 'db_load lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '');
+                break;
+            }
+
+            clearstatcache(true, MIZ_FTP_DB_FILE);
+
+            if (!is_file(MIZ_FTP_DB_FILE) || (int) filesize(MIZ_FTP_DB_FILE) === 0) {
+                $error = 'DB không được tạo.';
+                break;
+            }
+
+            if (!chmod(MIZ_FTP_DB_FILE, 0600)) {
+                $error = 'Không chmod được DB.';
+                break;
+            }
+
+            $pam = "auth required pam_userdb.so db=/etc/vsftpd/virt_users\n"
+                . "account required pam_userdb.so db=/etc/vsftpd/virt_users\n";
+
+            if (file_put_contents('/etc/pam.d/vsftpd', $pam) === false) {
+                $error = 'Không ghi được /etc/pam.d/vsftpd';
+                break;
+            }
+
+            chmod('/etc/pam.d/vsftpd', 0644);
+
+            if (!copy('/miz/template/vsftpd.conf', '/etc/vsftpd.conf')) {
+                $error = 'Không copy được /etc/vsftpd.conf';
+                break;
+            }
+
+            chmod('/etc/vsftpd.conf', 0644);
+
+            $cmd = 'systemctl restart vsftpd';
+            $cmd_out = [];
+            exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
+            if ($cmd_code !== 0) {
+                $error = 'Restart vsftpd lỗi' . ($cmd_out ? "\n" . implode("\n", $cmd_out) : '');
+                break;
+            }
+        } while (false);
+
+        unset($stmt, $virt, $data, $cmd_out);
+
+        if ($error !== null) {
+            echo "FTP ERROR: {$error}\n";
         }
 
-        if (!setting_finish_update('ftps', !$ok)) {
+        if (!setting_finish_update('ftps', $error !== null)) {
             echo "Không lưu được kết quả cập nhật FTP.\n";
             exit(1);
         }

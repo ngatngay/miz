@@ -40,9 +40,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
     if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
         $errors[] = 'Dữ liệu FTP không hợp lệ.';
     } else {
-        $item['user'] = miz_ftp_sanitize_user($_POST['user'] ?? '');
-        $path = miz_ftp_normalize_path($_POST['path'] ?? '');
+        $user = trim($_POST['user'] ?? '');
+        $user = preg_replace('/[^A-Za-z0-9._-]/', '_', $user);
+        $item['user'] = trim((string) $user);
+        $path = $_POST['path'] ?? '';
         $password = $_POST['password'] ?? '';
+
+        if (preg_match('/[\x00-\x1F\x7F]/', $path)) {
+            $path = null;
+        } else {
+            $path = trim($path);
+            $path = trim($path, '/');
+            $path = (string) preg_replace('#/+#', '/', $path);
+
+            $parts = [];
+            foreach (explode('/', $path) as $part) {
+                if ($part === '' || $part === '.') {
+                    continue;
+                }
+
+                if ($part === '..') {
+                    $path = null;
+                    break;
+                }
+
+                $parts[] = $part;
+            }
+
+            if ($path !== null) {
+                $path = implode('/', $parts);
+            }
+        }
 
         if ($path === null) {
             $errors[] = 'Path không hợp lệ.';
@@ -50,9 +78,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
             $item['path'] = $path;
         }
 
-        $error = miz_ftp_validate($item['user'], $password, $id > 0);
-        if ($error !== null) {
-            $errors[] = $error;
+        if (!preg_match('/^[A-Za-z0-9._-]+$/D', $item['user']) || !preg_match('/[A-Za-z0-9]/', $item['user'])) {
+            $errors[] = 'User không hợp lệ.';
+        } elseif (($id <= 0 && $password === '') || preg_match('/[\x00\r\n]/', $password)) {
+            $errors[] = 'Password không hợp lệ.';
         }
     }
 

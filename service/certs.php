@@ -19,7 +19,8 @@ foreach (glob(MIZ_CERT_DIR . '/9-*.pem') as $path) {
 }
 
 foreach (glob(MIZ_CERT_ACME_HOME . '/*.*', GLOB_ONLYDIR) as $dir) {
-    if (is_link($dir)
+    if (
+        is_link($dir)
         || !filter_var(basename($dir, '_ecc'), FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
         || !miz_cert_is_old("{$dir}/ca.cer", $cutoff)
     ) {
@@ -73,7 +74,8 @@ while (true) {
             } elseif (($config = @file_get_contents($conf)) === false) {
                 echo "Không đọc được {$conf}\n";
                 $next_retry_at[$domain] = time() + 3600;
-            } elseif (!preg_match('/^Le_NextRenewTime=([\'"]?)([0-9]+)\1\r?$/m', $config, $match)
+            } elseif (
+                !preg_match('/^Le_NextRenewTime=([\'"]?)([0-9]+)\1\r?$/m', $config, $match)
                 || time() >= (int) $match[2]
             ) {
                 $action = '--renew';

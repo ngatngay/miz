@@ -19,7 +19,8 @@ function miz_cert_write(string $path, string $pem): ?string
     }
 
     try {
-        if (file_put_contents($tmp, $pem) !== strlen($pem)
+        if (
+            file_put_contents($tmp, $pem) !== strlen($pem)
             || !chown($tmp, 'haproxy') || !chgrp($tmp, 'haproxy')
             || !rename($tmp, $path)
         ) {

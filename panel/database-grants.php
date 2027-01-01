@@ -103,24 +103,26 @@ $grant = $grants->fetch();
 <?php } ?>
 
 <?php while ($grant) { ?>
-<?php $last_user_id = $grant['user_id']; ?>
-<div class="card card-body small mb-2">
-    <strong class="font-monospace text-break mb-2"><?= e($grant['user']) ?></strong>
-    <div class="d-flex flex-wrap gap-2">
-        <?php do { ?>
-        <form method="post" class="d-inline-flex align-items-center border rounded bg-body-tertiary ps-2 mw-100">
-            <span class="font-monospace text-break"><?= e($grant['name']) ?></span>
-            <input type="hidden" name="user_id" value="<?= $grant['user_id'] ?>">
-            <input type="hidden" name="database_id" value="<?= $grant['database_id'] ?>">
-            <button type="submit" name="action" value="delete" class="btn btn-sm text-danger"
-                aria-label="Thu hồi quyền của <?= e($grant['user']) ?> trên <?= e($grant['name']) ?>">&times;</button>
-        </form>
-        <?php
-            $grant = $grants->fetch();
-        } while ($grant && $grant['user_id'] === $last_user_id);
-        ?>
+    <?php $last_user_id = $grant['user_id']; ?>
+    <div class="card card-body small mb-2">
+        <strong class="font-monospace text-break mb-2"><?= e($grant['user']) ?></strong>
+        <div class="d-flex flex-wrap gap-2">
+            <?php do { ?>
+                <form method="post"
+                    class="d-inline-flex align-items-center border rounded bg-body-tertiary ps-2 mw-100">
+                    <span class="font-monospace text-break"><?= e($grant['name']) ?></span>
+                    <input type="hidden" name="user_id" value="<?= $grant['user_id'] ?>">
+                    <input type="hidden" name="database_id" value="<?= $grant['database_id'] ?>">
+                    <button type="submit" name="action" value="delete" class="btn btn-sm text-danger"
+                        aria-label="Thu hồi quyền của <?= e($grant['user']) ?> trên <?= e($grant['name']) ?>"
+                    >&times;</button>
+                </form>
+                <?php
+                $grant = $grants->fetch();
+            } while ($grant && $grant['user_id'] === $last_user_id);
+            ?>
+        </div>
     </div>
-</div>
 <?php } ?>
 
 <?php require SITE_FOOTER; ?>

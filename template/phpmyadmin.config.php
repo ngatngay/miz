@@ -26,4 +26,3 @@ $cfg['Servers'][$i]['hide_db'] = '^(information_schema)$';
 $cfg['VersionCheck'] = false;
 $cfg['NavigationTreeEnableGrouping'] = false;
 $cfg['PmaNoRelation_DisableWarning'] = true;
-

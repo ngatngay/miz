@@ -17,38 +17,59 @@
 
 ## Quy định chung
 
-- Chỉ hỗ trợ Ubuntu 26.04 LTS, không cần fallback.
-- Miz chạy bằng root (UID 0); website chạy bằng user `www`.
-- PHP mặc định 8.3, SQLite.
-- Không tự động commit, push hoặc tạo PR. Chỉ thực hiện khi người dùng yêu cầu hoặc cho phép rõ ràng.
+- Chỉ hỗ trợ Ubuntu 26.04 LTS. Không thêm nhánh xử lý cho phiên bản Ubuntu hoặc bản phân phối khác.
+- Panel và service của miz chạy bằng `root` (UID 0). PHP của website chạy bằng `www`.
+- Miz dùng PHP 8.3 mặc định. Mỗi website có thể dùng phiên bản PHP-FPM riêng.
+- SQLite lưu dữ liệu quản lý của miz. MariaDB phục vụ các website.
+- Chỉ thay đổi phần cần thiết cho yêu cầu hiện tại. Không tự ý sửa, tối ưu hoặc định dạng lại phần không liên quan.
+- Khi người dùng chỉ yêu cầu rà soát, đề xuất hoặc lập kế hoạch, giữ nguyên mã nguồn.
+- Chỉ commit, push, tạo PR hoặc merge khi người dùng yêu cầu hoặc cho phép rõ ràng.
+- Chỉ bổ sung quy ước áp dụng ở nhiều nơi hoặc ảnh hưởng toàn hệ thống. Đặt các quy ước riêng cần thiết ở cuối tài liệu.
+- Ưu tiên dùng lại hàm có sẵn. Tách hàm dùng chung khi nhiều nơi cần cùng một cách xử lý.
+- Kiểm tra dữ liệu đầu vào trước khi sử dụng. Không ghi mật khẩu, khóa riêng hoặc thông tin xác thực vào thông báo lỗi và nhật ký.
+- Dùng 4 dấu cách cho mỗi cấp thụt lề trong HTML, CSS và JavaScript.
 
-## Xử lý lỗi trong PHP
+## Code PHP
+
+- Viết mã theo PSR-12.
+- Khi xuất dữ liệu động ra HTML, dùng `e()` cho nội dung văn bản và giá trị thuộc tính có dấu nháy.
+
+## Code PHP - Xử lý lỗi
 
 - Không dùng `throw` hoặc `try ... catch`. Để PHP xử lý ngoại lệ do các hàm native phát sinh.
-- Dùng `PDO::ERRMODE_SILENT` cho kết nối SQLite trong `miz.php` và gọi truy vấn trực tiếp. Chỉ kiểm tra kết quả khi cần cho nghiệp vụ. `fetchAll()` trả về `[]` khi không có bản ghi.
-- Khi xử lý dữ liệu lớn, dùng `while` + `fetch()` thay vì `fetchAll()`.
-- Trong CLI và service, chỉ dùng `echo` để in thông báo và lỗi, không dùng `error_log()`. Nếu lệnh không thể tiếp tục, in lỗi rồi `exit(1)`.
-- Hàm dùng chung trả về trạng thái hoặc thông báo lỗi để nơi gọi quyết định có dừng hay không. Chỉ in mỗi lỗi một lần.
-- Trong service, khi một tác vụ trả về lỗi, báo lỗi, cập nhật cờ lỗi nếu có rồi tiếp tục các tác vụ độc lập. Chỉ `exit(1)` khi cả service không thể chạy tiếp.
-- Giữ `try ... finally` khi cần dọn file tạm hoặc khôi phục `umask`. Hoàn tất dọn dẹp trước khi `exit`.
+- Hàm dùng chung trả về trạng thái hoặc thông báo lỗi. Nơi gọi quyết định cách báo lỗi và có tiếp tục hay không. Chỉ báo mỗi lỗi một lần.
+- Trong CLI và service, chỉ dùng `echo` để in thông báo và lỗi. Không dùng `error_log()`.
+- Nếu lệnh CLI không thể tiếp tục, in lỗi rồi `exit(1)`.
+- Nếu một tác vụ trong service thất bại, báo lỗi, cập nhật cờ lỗi nếu có và tiếp tục các tác vụ độc lập. Chỉ `exit(1)` khi cả service không thể tiếp tục.
+- Dùng `try ... finally` khi cần dọn tài nguyên hoặc khôi phục trạng thái. Chỉ gọi `exit` sau khi hoàn tất dọn dẹp.
 
-## Chạy lệnh shell trong PHP
+## Code PHP - PDO
 
-- Gọi trực tiếp `exec()` tại nơi xử lý tác vụ. Không tạo hàm hay phương thức chỉ để bọc lệnh shell.
+- Dùng `PDO::ERRMODE_SILENT`. Gọi trực tiếp các phương thức của PDO.
+- Dùng `prepare()` và `execute()` cho truy vấn có giá trị động.
+- Kiểm tra kết quả khi bước tiếp theo phụ thuộc vào truy vấn, đặc biệt trước khi báo thành công hoặc yêu cầu áp dụng thay đổi.
+- Phân biệt truy vấn thất bại với truy vấn thành công nhưng không có bản ghi.
+- Không dùng `fetchAll()` trong bất kỳ trường hợp nào.
+- Dùng `fetchColumn()` để lấy một giá trị và `fetch()` để lấy một bản ghi. Khi duyệt nhiều bản ghi, dùng vòng lặp `while` kết hợp với `fetch()`.
+
+## Code PHP - Thực thi lệnh shell
+
+- Gọi trực tiếp `exec()` tại nơi xử lý. Không tạo hàm hoặc phương thức chỉ để bọc lệnh shell.
+- Dùng `proc_open()` khi cần đọc kết quả theo thời gian thực.
+- Dùng `escapeshellarg()` cho từng đối số động. Thêm `2>&1` khi cần thu cả stderr.
+- Kiểm tra mã thoát theo quy ước của từng lệnh.
 - Dùng `$cmd` cho câu lệnh, `$cmd_out` cho mảng các dòng kết quả và `$cmd_code` cho mã thoát.
-- Đặt lại `$cmd_out = []` trước mỗi lần gọi vì `exec()` nối thêm vào mảng có sẵn.
-- Dùng `escapeshellarg()` cho từng đối số động. Gộp stderr vào stdout bằng `2>&1` khi cần thu lỗi.
-- Kiểm tra mã thoát theo từng lệnh. Ví dụ, acme.sh trả về 2 khi chưa đến hạn gia hạn.
-- Dùng `proc_open()` khi cần đọc output theo thời gian thực như trong `panel/cmd.php`.
+- Đặt lại `$cmd_out = []` trước mỗi lần gọi `exec()` vì hàm này nối kết quả vào mảng có sẵn.
 
-Ví dụ dưới đây dừng lệnh CLI nếu cấu hình Apache không hợp lệ.
+## Code Shell
 
-```php
-$cmd = 'apachectl configtest';
-$cmd_out = [];
-exec($cmd . ' 2>&1', $cmd_out, $cmd_code);
-if ($cmd_code !== 0) {
-    echo "ERROR: {$cmd}\n" . implode("\n", $cmd_out) . "\n";
-    exit(1);
-}
-```
+- Dùng cú pháp phù hợp với trình thông dịch khai báo ở dòng shebang. Không dùng cú pháp riêng của Bash trong script `sh`.
+- Khi truyền giá trị của biến làm một đối số, đặt biến trong dấu nháy kép.
+- Nếu chương trình khác đọc kết quả từ stdout, chỉ ghi dữ liệu cần trả về vào stdout. Gửi thông báo và lỗi sang stderr.
+- Khi một lệnh thất bại, dừng các bước phụ thuộc vào lệnh đó. Trả mã thoát khác `0` nếu script không hoàn thành nhiệm vụ.
+
+## Code Bash
+
+- Dùng `#!/usr/bin/env bash` cho script Bash chạy trực tiếp.
+- Dùng `local` cho biến chỉ sử dụng bên trong hàm.
+- Khi tạo danh sách đối số động, dùng mảng và truyền bằng `"${args[@]}"` để giữ nguyên từng đối số.

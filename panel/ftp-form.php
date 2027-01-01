@@ -7,7 +7,7 @@ function ftp_fields(array $item, bool $is_edit): void
     echo '<div class="row g-2 mb-2">';
     echo '<div class="col-md-4">';
     echo '<label class="form-label">user</label>';
-    echo '<input class="form-control form-control-sm" type="text" name="user" value="' . e($item['user']) . '" placeholder="site1" required>';
+    echo '<input class="form-control form-control-sm" type="text" name="user" value="' . e($item['user']) . '" placeholder="site1"' . ($is_edit ? ' readonly' : ' required') . '>';
     echo '</div>';
     echo '<div class="col-md-8">';
     echo '<label class="form-label">password</label>';
@@ -37,80 +37,72 @@ if ($id > 0) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $item) {
-    if (!is_string($_POST['user'] ?? '') || !is_string($_POST['password'] ?? '') || !is_string($_POST['path'] ?? '')) {
+    if (
+        ($id === 0 && !is_string($_POST['user'] ?? ''))
+        || !is_string($_POST['password'] ?? '')
+        || !is_string($_POST['path'] ?? '')
+    ) {
         $errors[] = 'Dữ liệu FTP không hợp lệ.';
     } else {
-        $user = trim($_POST['user'] ?? '');
-        $user = preg_replace('/[^A-Za-z0-9._-]/', '_', $user);
-        $item['user'] = trim((string) $user);
-        $path = $_POST['path'] ?? '';
-        $password = $_POST['password'] ?? '';
-
-        if (preg_match('/[\x00-\x1F\x7F]/', $path)) {
-            $path = null;
-        } else {
-            $path = trim($path);
-            $path = trim($path, '/');
-            $path = (string) preg_replace('#/+#', '/', $path);
-
-            $parts = [];
-            foreach (explode('/', $path) as $part) {
-                if ($part === '' || $part === '.') {
-                    continue;
-                }
-
-                if ($part === '..') {
-                    $path = null;
-                    break;
-                }
-
-                $parts[] = $part;
-            }
-
-            if ($path !== null) {
-                $path = implode('/', $parts);
-            }
+        if ($id === 0) {
+            $item['user'] = trim($_POST['user'] ?? '');
         }
 
-        if ($path === null) {
+        $path = trim(trim($_POST['path'] ?? ''), '/');
+        $password = $_POST['password'] ?? '';
+
+        if (
+            preg_match('/[\x00-\x1F\x7F]/', $path)
+            || str_contains($path, '//')
+            || preg_match('#(?:^|/)\.{1,2}(?:/|$)#D', $path)
+        ) {
             $errors[] = 'Path không hợp lệ.';
         } else {
             $item['path'] = $path;
         }
 
-        if (!preg_match('/^[A-Za-z0-9._-]+$/D', $item['user']) || !preg_match('/[A-Za-z0-9]/', $item['user'])) {
+        if (
+            $id === 0
+            && (!preg_match('/^[A-Za-z0-9._-]+$/D', $item['user']) || !preg_match('/[A-Za-z0-9]/', $item['user']))
+        ) {
             $errors[] = 'User không hợp lệ.';
-        } elseif (($id <= 0 && $password === '') || preg_match('/[\x00\r\n]/', $password)) {
+        } elseif (($id === 0 && $password === '') || preg_match('/[\x00\r\n]/', $password)) {
             $errors[] = 'Password không hợp lệ.';
         }
     }
 
-    if (!$errors) {
-        $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `id` IS NOT :id AND `user` = :user LIMIT 1');
-        $stmt->execute(['id' => $id, 'user' => $item['user']]);
-        if ($stmt->fetchColumn() !== false) {
+    if (!$errors && $id === 0) {
+        $stmt = $DB->prepare('SELECT `id` FROM `ftps` WHERE `user` = ? LIMIT 1');
+        if (!$stmt || !$stmt->execute([$item['user']])) {
+            $errors[] = 'Không kiểm tra được user FTP.';
+        } elseif ($stmt->fetchColumn() !== false) {
             $errors[] = 'User đã tồn tại.';
-        } else {
-            $action = $id === 0 ? 'add' : 'edit';
-            if ($id === 0) {
-                $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)')
-                    ->execute([$item['user'], $item['path'], $password]);
-            } else {
-                $stmt = $DB->prepare(
-                    "UPDATE `ftps` SET `user` = ?, `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
-                     WHERE `id` = ?"
-                );
-                $stmt->execute([$item['user'], $item['path'], $password, $id]);
-                if (!$stmt->rowCount()) {
-                    $errors[] = 'Tài khoản FTP không còn tồn tại.';
-                }
-            }
+        }
+    }
 
-            if (!$errors) {
-                setting_set_update('ftps', true);
-                header('Location: /ftp-list.php?done=' . $action);
-                exit;
+    if (!$errors) {
+        $action = $id === 0 ? 'add' : 'edit';
+        if ($id === 0) {
+            $stmt = $DB->prepare('INSERT INTO `ftps` (`user`, `path`, `password`) VALUES (?, ?, ?)');
+            if (!$stmt || !$stmt->execute([$item['user'], $item['path'], $password])) {
+                $errors[] = 'Không tạo được tài khoản FTP.';
             }
+        } else {
+            $stmt = $DB->prepare(
+                "UPDATE `ftps` SET `path` = ?, `password` = COALESCE(NULLIF(?, ''), `password`)
+                 WHERE `id` = ?"
+            );
+            if (!$stmt || !$stmt->execute([$item['path'], $password, $id])) {
+                $errors[] = 'Không cập nhật được tài khoản FTP.';
+            } elseif (!$stmt->rowCount()) {
+                $errors[] = 'Tài khoản FTP không còn tồn tại.';
+            }
+        }
+
+        if (!$errors) {
+            setting_set_update('ftps', true);
+            header('Location: /ftp-list.php?done=' . $action);
+            exit;
         }
     }
 }

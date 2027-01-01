@@ -53,7 +53,8 @@ function miz_domain_save(array $data, int $id = 0): int|string
         }
     }
 
-    if (!in_array($data['status'], ['on', 'off'], true)
+    if (
+        !in_array($data['status'], ['on', 'off'], true)
         || !in_array($data['mode'], ['php', 'static', 'proxy'], true)
         || !in_array($data['ssl_mode'], ['auto', 'self_signed'], true)
     ) {
@@ -73,17 +74,24 @@ function miz_domain_save(array $data, int $id = 0): int|string
     if (!preg_match('/^[0-9]+$/D', $data['max_conn'])) {
         return 'Max Connection phải là số nguyên không âm.';
     }
-    if ($data['mode'] === 'php' && (!preg_match('/^(0|[0-9]+\.[0-9]+)$/D', $data['mode_php'])
-        || !preg_match('/^[0-9]*$/D', $data['mode_php_fpm_max_process']))) {
+    if (
+        $data['mode'] === 'php'
+        && (
+            !preg_match('/^(0|[0-9]+\.[0-9]+)$/D', $data['mode_php'])
+            || !preg_match('/^[0-9]*$/D', $data['mode_php_fpm_max_process'])
+        )
+    ) {
         return 'Phiên bản PHP hoặc số process không hợp lệ.';
     }
-    if ($data['mode_php_fpm_ini_open_basedir'] !== ''
+    if (
+        $data['mode_php_fpm_ini_open_basedir'] !== ''
         && preg_match('/[\x00\r\n]/', $data['mode_php_fpm_ini_open_basedir'])
     ) {
         return 'Open basedir phải nằm trên một dòng.';
     }
 
-    if ($data['mode'] === 'php' && $data['mode_php'] !== '0'
+    if (
+        $data['mode'] === 'php' && $data['mode_php'] !== '0'
         && $data['mode_php_fpm_max_process'] !== ''
         && filter_var($data['mode_php_fpm_max_process'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
     ) {
@@ -101,7 +109,8 @@ function miz_domain_save(array $data, int $id = 0): int|string
 
     if ($data['mode'] === 'proxy') {
         $port = $data['mode_proxy_port'];
-        if (!in_array($data['mode_proxy_scheme'], ['http', 'https'], true)
+        if (
+            !in_array($data['mode_proxy_scheme'], ['http', 'https'], true)
             || !preg_match('/^[a-zA-Z0-9.:\[\]_-]+$/D', $data['mode_proxy_host'])
             || !preg_match('/^[0-9]+$/D', $port) || (int) $port < 1 || (int) $port > 65535
         ) {

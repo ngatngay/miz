@@ -45,7 +45,8 @@ function deploy_domains(): bool
         $domain['domains'] = implode(' ', $domain['domains_arr']);
         $domain_id = miz_domain_parse_id($row['domains']);
 
-        if ($domain['mode'] === 'php' && $domain['mode_php'] !== '0'
+        if (
+            $domain['mode'] === 'php' && $domain['mode_php'] !== '0'
             && !in_array($domain['mode_php'], $versions, true)
         ) {
             echo "Chưa cài PHP-FPM {$domain['mode_php']} cho {$domain['domain']}.\n";

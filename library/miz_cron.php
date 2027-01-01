@@ -21,7 +21,8 @@ function miz_cron_validate(array $item): ?string
         return 'User cron không hợp lệ.';
     }
     $expression = $item['expression'];
-    if (!preg_match('/^@(reboot|yearly|annually|monthly|weekly|daily|midnight|hourly)$/D', $expression)
+    if (
+        !preg_match('/^@(reboot|yearly|annually|monthly|weekly|daily|midnight|hourly)$/D', $expression)
         && !preg_match('/^([*0-9a-zA-Z,\/-]+[ \t]+){4}[*0-9a-zA-Z,\/-]+$/D', $expression)
     ) {
         return 'Biểu thức cron phải có 5 trường hoặc dùng lịch dạng @daily.';

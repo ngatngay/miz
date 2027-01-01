@@ -131,9 +131,11 @@ function miz_database_header(string $site_title, string $error = ''): void
     </nav>
     <?php } ?>
 
-    <?php if ($error !== '') { ?>
-    <div class="alert alert-danger"><?= e($error) ?></div>
-    <?php } elseif (isset($_GET['done'])) {
+    <?php
+    if ($error !== '') { ?>
+        <div class="alert alert-danger"><?= e($error) ?></div>
+        <?php
+    } elseif (isset($_GET['done'])) {
         $message = match ($_GET['done']) {
             'add' => $site_title === 'Grants' ? 'Đã thêm quyền.' : 'Thêm thành công!',
             'edit' => $site_title === 'Users' ? 'Đã đổi mật khẩu.' : '',

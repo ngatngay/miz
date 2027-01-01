@@ -28,30 +28,30 @@ $stmt = $DB->query('SELECT `id`, `domains`, `status`, `mode` FROM `domains` ORDE
 <?php while ($domain_config = $stmt->fetch()) {
     $domain_id = $domain_config['id'];
     $domain_list = explode("\n", trim($domain_config['domains'], "\n"));
-?>
-<div id="domain-<?= e($domain_id) ?>" class="card shadow-sm mb-3">
-    <div class="card-body">
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <?php foreach ($domain_list as $domain_name) {
-            $href = 'https://' . (strpos($domain_name, '*.') === 0 ? substr($domain_name, 2) : $domain_name);
-        ?>
-        <a class="badge text-bg-light border text-decoration-none" href="<?= e($href) ?>" target="_blank">
-            <?= e($domain_name) ?>
-        </a>
-        <?php } ?>
-    </div>
+    ?>
+    <div id="domain-<?= e($domain_id) ?>" class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <?php foreach ($domain_list as $domain_name) {
+                    $href = 'https://' . (strpos($domain_name, '*.') === 0 ? substr($domain_name, 2) : $domain_name);
+                    ?>
+                    <a class="badge text-bg-light border text-decoration-none" href="<?= e($href) ?>" target="_blank">
+                        <?= e($domain_name) ?>
+                    </a>
+                <?php } ?>
+            </div>
 
-    <div class="d-flex flex-wrap gap-2">
-        <span class="badge <?= $domain_config['status'] === 'on' ? 'text-bg-success' : 'text-bg-danger' ?>"><?= e($domain_config['status']) ?></span>
-        <span class="badge text-bg-secondary"><?= e($domain_config['mode']) ?></span>
-        
-        <span class="badge text-bg-dark">|</span>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge <?= $domain_config['status'] === 'on' ? 'text-bg-success' : 'text-bg-danger' ?>"><?= e($domain_config['status']) ?></span>
+                <span class="badge text-bg-secondary"><?= e($domain_config['mode']) ?></span>
 
-        <a class="badge text-bg-warning" href="/domain-edit.php?id=<?= $domain_id ?>">[SỬA]</a>
-        <a class="badge text-bg-danger" href="/domain-delete.php?id=<?= $domain_id ?>">[XÓA]</a>
+                <span class="badge text-bg-dark">|</span>
+
+                <a class="badge text-bg-warning" href="/domain-edit.php?id=<?= $domain_id ?>">[SỬA]</a>
+                <a class="badge text-bg-danger" href="/domain-delete.php?id=<?= $domain_id ?>">[XÓA]</a>
+            </div>
+        </div>
     </div>
-    </div>
-</div>
 <?php } ?>
 
 <script>

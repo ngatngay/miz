@@ -150,6 +150,9 @@ ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config.php
 Restart=always
 RestartSec=3
 
+StandardOutput=journal
+StandardError=journal
+
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -167,6 +170,9 @@ ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config-ftps.php
 Restart=always
 RestartSec=3
 
+StandardOutput=journal
+StandardError=journal
+
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -183,6 +189,9 @@ Environment=MIZ_SERVICE=true
 ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/config-crons.php
 Restart=always
 RestartSec=3
+
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
@@ -202,6 +211,9 @@ ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/certs.php
 Restart=always
 RestartSec=3
 
+StandardOutput=journal
+StandardError=journal
+
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -218,6 +230,9 @@ Environment=MIZ_SERVICE=true
 ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/gen-apache-webstats.php
 Restart=always
 RestartSec=3
+
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

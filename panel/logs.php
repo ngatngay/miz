@@ -49,10 +49,6 @@ require SITE_HEADER;
 
 <div class="d-flex gap-3 mb-2 small">
     <div class="form-check">
-        <input class="form-check-input" type="checkbox" id="auto-reload" checked>
-        <label class="form-check-label" for="auto-reload">Auto Reload</label>
-    </div>
-    <div class="form-check">
         <input class="form-check-input" type="checkbox" id="wrap" checked>
         <label class="form-check-label" for="wrap">Wrap</label>
     </div>
@@ -63,16 +59,11 @@ require SITE_HEADER;
 <script>
 $(() => {
     const $log_id = $("#log-id");
-    const $auto_reload = $("#auto-reload");
     const $wrap = $("#wrap");
     const $output = $("#log-output");
     let request = null;
 
     const reload = () => {
-        if (request) {
-            return;
-        }
-
         request = $.ajax({
             url: "logs.php",
             method: "POST",
@@ -99,24 +90,12 @@ $(() => {
         reload();
     });
 
-    $auto_reload.on("change", () => {
-        if ($auto_reload.prop("checked")) {
-            reload();
-        }
-    });
-
     $wrap.on("change", () => {
         $output.css({
             "white-space": $wrap.prop("checked") ? "pre-wrap" : "pre",
             "overflow-wrap": $wrap.prop("checked") ? "anywhere" : "normal"
         });
     });
-
-    setInterval(() => {
-        if ($auto_reload.prop("checked")) {
-            reload();
-        }
-    }, 5000);
 
     reload();
 });

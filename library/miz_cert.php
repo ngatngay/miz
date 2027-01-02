@@ -2,6 +2,7 @@
 
 define('MIZ_CERT_ACME_HOME', '/miz-data/acme');
 define('MIZ_CERT_DIR', '/var/lib/haproxy/cert');
+define('MIZ_CERT_TMP_FILE', '/miz-data/tmp/9-cert.pem');
 define('MIZ_CERT_EXPIRED_DAY', 90);
 define('MIZ_CERT_ISSUE_TIME', 60);
 
@@ -13,24 +14,21 @@ function miz_cert_exists(string $domain): bool
 
 function miz_cert_write(string $path, string $pem): ?string
 {
-    $tmp = tempnam(dirname(MIZ_CERT_DIR), 'miz-cert-');
-    if (!$tmp) {
-        return "Không tạo được file tạm cho {$path}";
-    }
-
     try {
         if (
-            file_put_contents($tmp, $pem) !== strlen($pem)
-            || !chown($tmp, 'haproxy') || !chgrp($tmp, 'haproxy')
-            || !rename($tmp, $path)
+            file_put_contents(MIZ_CERT_TMP_FILE, $pem) !== strlen($pem)
+            || !rename(MIZ_CERT_TMP_FILE, $path)
+            || !chown($path, 'haproxy')
+            || !chgrp($path, 'haproxy')
         ) {
             return "Không ghi được {$path}";
         }
     } finally {
-        if (is_file($tmp)) {
-            unlink($tmp);
+        if (is_file(MIZ_CERT_TMP_FILE)) {
+            unlink(MIZ_CERT_TMP_FILE);
         }
     }
+
     return null;
 }
 

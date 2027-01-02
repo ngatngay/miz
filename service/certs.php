@@ -11,6 +11,8 @@ require '/miz/miz.php';
 set_time_limit(0);
 
 // CLEANUP
+@unlink(MIZ_CERT_TMP_FILE);
+
 $cutoff = time() - 2 * MIZ_CERT_EXPIRED_DAY * 86400;
 foreach (glob(MIZ_CERT_DIR . '/9-*.pem') as $path) {
     if (miz_cert_is_old($path, $cutoff)) {

@@ -91,22 +91,22 @@ require SITE_HEADER;
 <?php } ?>
 
 <form method="post">
-    <ul class="nav nav-pills flex-wrap gap-2 mb-3" id="config-tab" role="tablist" aria-label="Cấu hình domain">
+    <ul class="nav nav-pills flex-wrap gap-2" id="config-tab" role="tablist" aria-label="Cấu hình domain" style="font-size: 12px;">
         <li class="nav-item" role="presentation">
-            <button class="nav-link px-2 active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general-pane" type="button" role="tab" aria-controls="general-pane" aria-selected="true">Chung</button>
+            <button class="nav-link btn btn-secondary active" id="general-tab" data-bs-toggle="tab" data-bs-target="#general-pane" type="button" role="tab" aria-controls="general-pane" aria-selected="true">Chung</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link px-2" id="haproxy-tab" data-bs-toggle="tab" data-bs-target="#haproxy-pane" type="button" role="tab" aria-controls="haproxy-pane" aria-selected="false">HAProxy</button>
+            <button class="nav-link btn btn-outline-secondary" id="haproxy-tab" data-bs-toggle="tab" data-bs-target="#haproxy-pane" type="button" role="tab" aria-controls="haproxy-pane" aria-selected="false">HAProxy</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link px-2" id="apache-tab" data-bs-toggle="tab" data-bs-target="#apache-pane" type="button" role="tab" aria-controls="apache-pane" aria-selected="false">Apache</button>
+            <button class="nav-link btn btn-outline-secondary" id="apache-tab" data-bs-toggle="tab" data-bs-target="#apache-pane" type="button" role="tab" aria-controls="apache-pane" aria-selected="false">Apache</button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link px-2" id="php-fpm-tab" data-bs-toggle="tab" data-bs-target="#php-fpm-pane" type="button" role="tab" aria-controls="php-fpm-pane" aria-selected="false">PHP-FPM</button>
+            <button class="nav-link btn btn-outline-secondary" id="php-fpm-tab" data-bs-toggle="tab" data-bs-target="#php-fpm-pane" type="button" role="tab" aria-controls="php-fpm-pane" aria-selected="false">PHP-FPM</button>
         </li>
     </ul>
 
-    <div class="tab-content" id="config-tab-content">
+    <div class="tab-content mt-2" id="config-tab-content">
         <div class="tab-pane fade show active" id="general-pane" role="tabpanel" aria-labelledby="general-tab" tabindex="0">
             <div class="mb-3">
                 <label class="form-label" for="status">STATUS</label>

@@ -23,7 +23,7 @@ apt-get install --yes --no-upgrade \
     git tmux fish neovim zoxide ripgrep jq strace direnv zip unzip socat netcat-openbsd \
     python3 python3-dev python3-venv python3-pip python3-full python-is-python3 \
     gcc libaugeas-dev \
-    libarchive-tools p7zip-full wget shellcheck
+    libarchive-tools p7zip-full wget shellcheck rsync
 
 # Thiết lập PPA và kho APT
 curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb

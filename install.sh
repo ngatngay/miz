@@ -72,11 +72,11 @@ usermod -aG www,miz-admin www-data
 
 # Thư mục và phân quyền
 chmod 750 /miz
-chown miz-admin:miz-admin /miz
+chown root:miz-admin /miz
 
 mkdir -p /miz-data
 chmod 750 /miz-data
-chown miz-admin:miz-admin /miz-data
+chown root:miz-admin /miz-data
 
 install -d -m 700 -o root -g root /miz-data/tmp
 

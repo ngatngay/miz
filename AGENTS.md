@@ -69,6 +69,7 @@
 - Khi truyền giá trị của biến làm một đối số, đặt biến trong dấu nháy kép.
 - Nếu chương trình khác đọc kết quả từ stdout, chỉ ghi dữ liệu cần trả về vào stdout. Gửi thông báo và lỗi sang stderr.
 - Khi một lệnh thất bại, dừng các bước phụ thuộc vào lệnh đó. Trả mã thoát khác `0` nếu script không hoàn thành nhiệm vụ.
+- Hạn chế sử dụng lệnh `install` của hệ thống. Ưu tiên dùng `mkdir`, `cp`, `chmod`, `chown` để tạo thư mục, sao chép file và thiết lập quyền truy cập, quyền sở hữu.
 
 ## Code Bash
 

@@ -78,7 +78,9 @@ mkdir -p /miz-data
 chmod 750 /miz-data
 chown root:miz-admin /miz-data
 
-install -d -m 700 -o root -g root /miz-data/tmp
+mkdir -p /miz-data/tmp
+chmod 700 /miz-data/tmp
+chown root:root /miz-data/tmp
 
 mkdir -p /miz-data/app
 chmod 711 /miz-data/app

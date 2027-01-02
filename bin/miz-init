@@ -16,10 +16,11 @@ source /miz/miz.sh
 echo 'initializing miz...'
 
 # Hệ thống
-cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-zzz.conf
+cp -f /miz/template/sysctl.conf /etc/sysctl.d/99-miz.conf
 sysctl --system
 
-cp -f /miz/template/systemd-journald.conf /etc/systemd/journald.conf
+mkdir -p /etc/systemd/journald.conf.d
+cp -f /miz/template/systemd-journald.conf /etc/systemd/journald.conf.d/99-miz.conf
 systemctl restart systemd-journald
 
 # PHP-FPM
@@ -27,8 +28,8 @@ phpdismod -v ALL -s fpm ffi
 phpenmod -v ALL -s ALL sysvshm sysvmsg sysvsem msgpack imagick imap mcrypt opcache xmlrpc
 
 for p in $(miz_php_list); do
-    cp -f /miz/template/php-cli.ini "/etc/php/$p/cli/conf.d/z-nightmare.ini"
-    cp -f /miz/template/php.ini "/etc/php/$p/fpm/conf.d/z-nightmare.ini"
+    cp -f /miz/template/php-cli.ini "/etc/php/$p/cli/conf.d/zz-miz.ini"
+    cp -f /miz/template/php.ini "/etc/php/$p/fpm/conf.d/zz-miz.ini"
 
     pool_dir=/etc/php/${p}/fpm/pool.d
     rm -f "${pool_dir:?}"/*
@@ -91,18 +92,24 @@ fi
 CERT=/var/lib/haproxy/cert/0.pem
 
 if [ ! -s "$CERT" ]; then
-    cert_tmp=$(mktemp -d)
-    trap 'rm -rf "$cert_tmp"' EXIT
-    openssl req -x509 -newkey rsa:2048 -nodes \
-        -keyout "$cert_tmp/key" \
-        -out "$cert_tmp/crt" \
-        -days 36500 \
-        -subj "/CN=localhost"
+    cert_file=/miz-data/tmp/0-cert.pem
+    key_file=/miz-data/tmp/0-privkey.pem
+    rm -f "$cert_file" "$key_file"
 
-    cat "$cert_tmp/crt" "$cert_tmp/key" > "$cert_tmp/0.pem"
-    chown haproxy:haproxy "$cert_tmp/0.pem"
-    chmod 600 "$cert_tmp/0.pem"
-    mv "$cert_tmp/0.pem" "$CERT"
+    (
+        umask 077
+        if ! openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout "$key_file" \
+            -out "$cert_file" \
+            -days 36500 \
+            -subj "/CN=localhost" || ! cat "$cert_file" "$key_file" > "$CERT"; then
+            rm -f "$CERT" "$cert_file" "$key_file"
+            exit 1
+        fi
+    )
+    rm -f "$cert_file" "$key_file"
+    chown haproxy:haproxy "$CERT"
+    chmod 600 "$CERT"
 fi
 
 cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg

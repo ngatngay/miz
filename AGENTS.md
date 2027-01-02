@@ -35,6 +35,7 @@
 
 - Viết mã theo PSR-12.
 - Khi xuất dữ liệu động ra HTML, dùng `e()` cho nội dung văn bản và giá trị thuộc tính có dấu nháy.
+- Không dùng `http_response_code()` trừ khi có yêu cầu rõ ràng.
 
 ## Code PHP - Xử lý lỗi
 

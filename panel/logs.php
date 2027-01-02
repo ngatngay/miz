@@ -15,23 +15,17 @@ $services = [
     'mysql' => 'mariadb',
 ];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    header('Content-Type: text/plain; charset=UTF-8');
-    header('Cache-Control: no-store');
+header('Cache-Control: no-store');
 
-    $id = $_POST['id'] ?? '';
-    if (!is_string($id) || !isset($services[$id])) {
-        http_response_code(400);
-        exit('Invalid ID.');
-    }
-
-    $cmd = 'systemctl status ' . escapeshellarg($services[$id]) . ' --no-pager 2>&1';
-    $cmd_out = [];
-    exec($cmd, $cmd_out, $cmd_code);
-
-    echo implode("\n", $cmd_out);
-    exit;
+$id = $_GET['id'] ?? 'config';
+if (!is_string($id) || !isset($services[$id])) {
+    http_response_code(400);
+    exit('Invalid ID.');
 }
+
+$cmd = 'systemctl status ' . escapeshellarg($services[$id]) . ' --no-pager 2>&1';
+$cmd_out = [];
+exec($cmd, $cmd_out, $cmd_code);
 
 $site_title = 'logs';
 require SITE_HEADER;
@@ -39,13 +33,13 @@ require SITE_HEADER;
 
 <h1 class="h4 mb-3">Logs</h1>
 
-<div class="mb-3">
-    <select id="log-id" class="form-select form-select-sm">
-        <?php foreach ($services as $id => $service) { ?>
-        <option value="<?= e($id) ?>" <?= $id === 'config' ? 'selected' : '' ?>><?= e($id) ?></option>
+<form method="get" action="/logs.php" class="mb-3">
+    <select name="id" class="form-select form-select-sm" onchange="this.form.submit()">
+        <?php foreach (array_keys($services) as $key) { ?>
+        <option value="<?= e($key) ?>" <?= $key === $id ? 'selected' : '' ?>><?= e($key) ?></option>
         <?php } ?>
     </select>
-</div>
+</form>
 
 <div class="d-flex gap-3 mb-2 small">
     <div class="form-check">
@@ -54,41 +48,12 @@ require SITE_HEADER;
     </div>
 </div>
 
-<pre id="log-output" class="code-custom" style="height: 65vh; overflow: auto; font-size: small; white-space: pre-wrap; overflow-wrap: anywhere;"></pre>
+<pre id="log-output" class="code-custom" style="height: 65vh; overflow: auto; font-size: small; white-space: pre-wrap; overflow-wrap: anywhere;"><?= e(implode("\n", $cmd_out)) ?></pre>
 
 <script>
 $(() => {
-    const $log_id = $("#log-id");
     const $wrap = $("#wrap");
     const $output = $("#log-output");
-    let request = null;
-
-    const reload = () => {
-        request = $.ajax({
-            url: "logs.php",
-            method: "POST",
-            data: {id: $log_id.val()},
-            dataType: "text"
-        }).done((data) => {
-            if ($output.text() !== data) {
-                $output.text(data);
-            }
-        }).fail((xhr, status) => {
-            if (status !== "abort") {
-                $output.text(xhr.responseText || "Không tải được log.");
-            }
-        }).always(() => {
-            request = null;
-        });
-    };
-
-    $log_id.on("change", () => {
-        if (request) {
-            request.abort();
-        }
-        $output.text("");
-        reload();
-    });
 
     $wrap.on("change", () => {
         $output.css({
@@ -96,8 +61,6 @@ $(() => {
             "overflow-wrap": $wrap.prop("checked") ? "anywhere" : "normal"
         });
     });
-
-    reload();
 });
 </script>
 

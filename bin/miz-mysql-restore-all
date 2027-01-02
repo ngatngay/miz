@@ -1,49 +1,86 @@
 #!/usr/bin/env bash
 
-# Prompt for MySQL username
-read -p "Enter MySQL username: " username
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root."
+    exit 1
+fi
 
-# Prompt for MySQL password (hidden input)
-read -s -p "Enter MySQL password: " password
-echo ""  # Move to a new line after password input
+if ! IFS= read -r -p "Overwrite? (yes/no) " confirm || [[ "$confirm" != "yes" ]]; then
+    exit 1
+fi
 
-# Check if MySQL is installed
+echo
+
 if ! command -v mysql &> /dev/null; then
     echo "Error: MySQL client is not installed."
     exit 1
 fi
 
-# Find all .sql files in the current directory
-sql_files=(*.sql)
+mysql_step() {
+    local message="$1"
+    local error
+    shift
 
-if [ ${#sql_files[@]} -eq 0 ]; then
+    printf '%s... ' "$message"
+    if error=$(mysql --protocol=socket -u root "$@" 2>&1 > /dev/null); then
+        echo "OK"
+        return 0
+    fi
+
+    echo "FAILED"
+    if [[ -n "$error" ]]; then
+        printf '    %s\n' "$error" >&2
+    fi
+    return 1
+}
+
+mysql_step "Checking MySQL connection" -e "SELECT 1" || exit 1
+
+shopt -s nullglob
+sql_files=(*.sql)
+total=${#sql_files[@]}
+
+if (( total == 0 )); then
     echo "No .sql files found in the current directory."
     exit 1
 fi
 
-echo "Found ${#sql_files[@]} SQL files. Starting restore process..."
+echo "Found $total SQL files."
+
+current=0
+success=0
+failed=0
 
 for file in "${sql_files[@]}"; do
-    # Extract database name from filename (remove .sql extension)
+    ((current += 1))
     db_name="${file%.sql}"
+    db_sql="${db_name//\`/\`\`}"
 
-    echo "Dropping database: $db_name (if exists)..."
-    mysql -u"$username" -p"$password" -e "DROP DATABASE IF EXISTS \`$db_name\`;"
+    echo
+    echo "[$current/$total] $db_name"
 
-    echo "Creating database: $db_name..."
-    mysql -u"$username" -p"$password" -e "CREATE DATABASE \`$db_name\`;"
-
-    echo "Restoring $file into $db_name..."
-    mysql -u"$username" -p"$password" "$db_name" < "$file"
-
-    if [ $? -eq 0 ]; then
-        echo "Successfully restored $file into $db_name"
-    else
-        echo "Error restoring $file"
+    if [[ ! -f "$file" || ! -r "$file" || ! -s "$file" ]]; then
+        echo "    Checking $file... FAILED (invalid, unreadable or empty file)"
+        ((failed += 1))
+        continue
     fi
 
-    echo "--------------------------------------"
+    if mysql_step "    Dropping database" -e "DROP DATABASE IF EXISTS \`$db_sql\`;" &&
+        mysql_step "    Creating database" -e "CREATE DATABASE \`$db_sql\`;" &&
+        mysql_step "    Importing $file" --database="$db_name" < "$file"; then
+        ((success += 1))
+    else
+        ((failed += 1))
+    fi
 done
 
-echo "All SQL files have been processed."
+echo
+echo "Completed."
+echo "Success: $success"
+echo "Failed: $failed"
 
+if (( failed > 0 )); then
+    exit 1
+fi
+
+exit 0

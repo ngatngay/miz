@@ -68,6 +68,10 @@ function miz_domain_save(array $data, int $id = 0): int|string
         }
     }
 
+    if ($data['mode'] === 'php' && $data['dir'] === '') {
+        return 'Vui lòng nhập Dir cho mode PHP.';
+    }
+
     if ($data['max_conn'] === '') {
         $data['max_conn'] = '0';
     }

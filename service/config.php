@@ -54,6 +54,11 @@ function deploy_domains(): bool
             return false;
         }
 
+        if ($domain['mode'] === 'php' && (!is_string($domain['dir'] ?? null) || $domain['dir'] === '')) {
+            echo "DOMAIN ERROR: Thiếu Dir cho {$domain['domain']}.\n";
+            return false;
+        }
+
         if ($domain['dir'] === '') {
             $domain['dir'] = '/var/www/html';
         } else {

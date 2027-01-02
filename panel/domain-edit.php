@@ -274,6 +274,7 @@ $(() => {
     const $mode = $("#mode");
     const toggle_mode = () => {
         const val = $mode.val();
+        $("#dir").prop("required", val === "php");
         $(".miz_mode").hide();
         $(`.miz_mode_${val}`).show();
     };

@@ -20,12 +20,44 @@ if (setting_get_update('crons') === 2) {
 
 while (true) {
     if (setting_start_update('crons')) {
-        $message = miz_cron_deploy();
-        if ($message !== null) {
-            echo "CRON ERROR: {$message}\n";
+        $error = false;
+        $stmt = $DB->query('SELECT * FROM `crons` ORDER BY `user`, `id`');
+        if (!$stmt) {
+            $error = true;
+        } else {
+            $lines = [];
+            while ($item = $stmt->fetch()) {
+                if ($lines) {
+                    $lines[] = '';
+                }
+
+                $text = str_replace(["\r\n", "\r"], "\n", (string) $item['desc']);
+
+                foreach (explode("\n", $text) as $line) {
+                    $lines[] = '# ' . $line;
+                }
+
+                $lines[] = $item['expression'] . ' ' . $item['user'] . ' ' . $item['cmd'];
+            }
+
+            $error = $stmt->errorCode() !== '00000';
+            $stmt->closeCursor();
         }
 
-        if (!setting_finish_update('crons', $message !== null)) {
+        if ($error) {
+            echo "CRON ERROR: Không đọc được danh sách cron.\n";
+        } else {
+            $content = $lines ? implode("\n", $lines) . "\n" : '';
+            if (
+                file_put_contents(MIZ_CRON_FILE, $content) !== strlen($content)
+                || !chmod(MIZ_CRON_FILE, 0644)
+            ) {
+                echo "CRON ERROR: Không ghi được cấu hình cron.\n";
+                $error = true;
+            }
+        }
+
+        if (!setting_finish_update('crons', $error)) {
             echo "Không lưu được kết quả cập nhật cron.\n";
             exit(1);
         }

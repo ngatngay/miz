@@ -89,8 +89,6 @@ mkdir -p /miz-data/acme
 chmod 700 /miz-data/acme
 chown root:root /miz-data/acme
 
-mkdir -p /var/log/apache2-stats
-
 mkdir -p /var/lib/haproxy/cert
 chmod 700 /var/lib/haproxy/cert
 chown haproxy:haproxy /var/lib/haproxy/cert

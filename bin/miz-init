@@ -108,9 +108,6 @@ fi
 cp -f /miz/template/haproxy.cfg /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
 
-# Cron
-miz_cron_add miz-lamp-gen-stats
-
 # Systemd
 cat > /etc/systemd/system/miz-panel.service <<EOF
 [Unit]
@@ -202,12 +199,30 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
+cat > /etc/systemd/system/miz-gen-apache-webstats.service <<EOF
+[Unit]
+Description=Miz Generate Apache Webstats
+Requires=miz-config.service
+After=miz-config.service
+
+[Service]
+Type=exec
+Environment=MIZ_SERVICE=true
+ExecStart=/usr/bin/php${PHP_DEFAULT} /miz/service/gen-apache-webstats.php
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 miz_services=(
     miz-panel.service
     miz-config.service
     miz-config-ftps.service
     miz-config-crons.service
     miz-certs.service
+    miz-gen-apache-webstats.service
 )
 
 systemctl daemon-reload

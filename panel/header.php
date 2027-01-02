@@ -52,7 +52,7 @@ $site_head = isset($site_head) ? $site_head : '';
       <li class="list-group-item"><a href="/database-index.php">database</a></li>
       <li class="list-group-item"><a href="/phpmyadmin/">phpmyadmin</a></li>
       
-      <li class="list-group-item"><a href="/log-html/">http logs</a></li>
+      <li class="list-group-item"><a href="/stats/apache-web/">apache webstats</a></li>
       <li class="list-group-item"><a href="/server-stats">http stats</a></li>
 
       <li class="list-group-item"><a href="/cron-list.php">cron</a></li>

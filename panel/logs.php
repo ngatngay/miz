@@ -8,18 +8,15 @@ $services = [
     'config-ftps' => 'miz-config-ftps',
     'config-crons' => 'miz-config-crons',
     'certs' => 'miz-certs',
-    'panel' => 'miz-panel',
-    'gen-apache-webstats' => 'miz-gen-apache-webstats',
-    'haproxy' => 'haproxy',
-    'apache2' => 'apache2',
+    'apache2-webstats' => 'miz-gen-apache-webstats',
     'mysql' => 'mariadb',
 ];
 
 header('Cache-Control: no-store');
 
 $id = $_GET['id'] ?? 'config';
+
 if (!is_string($id) || !isset($services[$id])) {
-    http_response_code(400);
     exit('Invalid ID.');
 }
 

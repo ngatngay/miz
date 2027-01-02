@@ -58,6 +58,7 @@ $site_head = isset($site_head) ? $site_head : '';
       <li class="list-group-item"><a href="/cron-list.php">cron</a></li>
       <li class="list-group-item"><a href="/ftp-list.php">ftp</a></li>
       <li class="list-group-item"><a href="/cmd.php">run cmd</a></li>
+      <li class="list-group-item"><a href="/logs.php">logs</a></li>
 
       <li class="list-group-item"><a href="/settings.php">settings</a></li>
     </ul>
